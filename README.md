@@ -1,6 +1,10 @@
 # Circadian Home R3
 
-Explore a day in three simulated rooms. Move the clock, change the sky, adjust a sleep schedule and see how each choice changes the lamp, curtains and estimated electricity cost. The simulator works offline and uses no external libraries.
+[![npm package](https://img.shields.io/npm/v/circadian-home-core)](https://www.npmjs.com/package/circadian-home-core)
+[![Monthly npm downloads](https://img.shields.io/npm/dm/circadian-home-core)](https://www.npmjs.com/package/circadian-home-core)
+[![Controller checks](https://github.com/jashpsavani015-droid/circadian-home/actions/workflows/checks.yml/badge.svg)](https://github.com/jashpsavani015-droid/circadian-home/actions/workflows/checks.yml)
+
+Explore a day in three simulated rooms. Move the clock, change the sky, adjust a sleep schedule and see how each choice changes the lamp, curtains and estimated electricity cost. The simulator includes a local copy of the lighting library and works offline.
 
 **[Open the browser simulator](https://jashpsavani015-droid.github.io/circadian-home/)** · [Download the project](https://github.com/jashpsavani015-droid/circadian-home/archive/refs/heads/main.zip)
 
@@ -16,17 +20,45 @@ For offline use, extract the ZIP and open [index.html](index.html) in your brows
 
 The graph recalculates a representative day from current settings. Occupancy stays constant for the forecast. Daily energy equals the sum of quarter-hour power samples multiplied by 0.25 h. Costs include the simulated lamps only. The 30-second light is excluded from the forecast. The default ₹8 rate is editable and illustrative.
 
-## Development
+## Use the lighting model in your project
 
-R3 is a standalone browser implementation of the R2 lighting rules. It sends no MQTT commands. The R2 Node-RED and Wokwi setup remains available below.
-
-Run all three checks with Node.js 22 from the repository root.
+Install [circadian-home-core](https://www.npmjs.com/package/circadian-home-core) in a Node.js project. Version 0.1.0 includes TypeScript declarations and has no runtime dependencies.
 
 ```sh
-node test-r3.js
-node test.js
-node test-parity.js
+npm install circadian-home-core@0.1.0
 ```
+
+Save this as room.mjs and run `node room.mjs`.
+
+```js
+import { calculateLighting, simulateDay } from 'circadian-home-core';
+
+const now = calculateLighting({ time: '12:00', daylightLux: 125 });
+console.log(now.brightness, now.powerWatts); // 37.5%, 4.5 W
+
+const day = simulateDay({
+  peakLux: 375,
+  occupied: minute => minute < 540 || minute >= 1020,
+  ratePerKWh: 8
+});
+console.log(day.energyWh, day.cost30Days); // 30.51 Wh per day, ₹7.32 over 30 days
+```
+
+Use `daylightLux` for a single window reading. Use `peakLux` for the maximum of a simulated day. The callback models a room left vacant from 09:00 to 17:00. The browser forecast uses constant occupancy. [Compare the scenarios](example.mjs) with `npm run example` after installing project dependencies.
+
+## Development
+
+R3 runs the npm lighting model offline. It sends no MQTT commands. The R2 Node-RED and Wokwi setup remains available below.
+
+Run the full suite with Node.js 22 from the repository root.
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run example
+```
+
+The lockfile pins the registry release. After updating the package, run `npm run sync` to refresh the embedded module in index.html. Commit the updated lockfile and page together. The sync check fails if they drift. [Adapter tests](test-core.mjs) compare the browser and npm interfaces across 69,120 minute samples and 48 daily profiles.
 
 [The cross-version test](test-parity.js) compares phase, curtain position, lamp brightness and power every minute across a standard and an overnight schedule, each with occupied and vacant rooms. The 5,760 comparisons check model consistency. They do not validate sensor accuracy or physical energy savings.
 
@@ -106,7 +138,7 @@ The [test harness](test.js) executes the project's actual Node-RED function bodi
 
 Each day has 96 quarter-hour samples. The fixed baseline draws 12 W throughout occupied waking hours (07:00–23:00 by default). Adaptive power scales linearly with brightness. The study excludes HVAC, control electronics and servo energy. All figures are simulations.
 
-## Development
+## R2 development
 
 Edit [the flow template](templates/flows.json) and [firmware](templates/Wokwi/sketch.ino) in templates. Keep the DEMOID placeholder consistent across MQTT topics and refresh the embedded copies in Copy_Files.html if editing the sketch or diagram. Generated demo files are ignored by Git. Rerun tests and generate a fresh demo after changes.
 
