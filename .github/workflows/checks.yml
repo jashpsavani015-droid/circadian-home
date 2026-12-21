@@ -1,0 +1,26 @@
+name: Controller checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Replay Node-RED controller
+        run: node test.js
+      - name: Test browser model
+        run: node test-r3.js
+      - name: Compare both controllers over four full days
+        run: node test-parity.js
