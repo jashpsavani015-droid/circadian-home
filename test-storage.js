@@ -1,0 +1,22 @@
+const assert = require('node:assert/strict');
+const html = require('node:fs').readFileSync(__dirname + '/index.html', 'utf8');
+const init = html.slice(html.indexOf('const labels='), html.indexOf('const state='));
+const load = Function('localStorage', init +
+  'save(); return {rooms,rate,defaults:defaults()}');
+const restore = data => load({getItem: () => JSON.stringify(data)});
+const {defaults} = restore(null);
+const {rooms,rate} = restore({rooms:[null, {lux:0,occupied:false,wake:1200,sleep:480,mode:'closed',until:123}, {}]});
+assert.deepEqual(rooms[0],defaults[0]);
+assert.deepEqual(rooms[1],{...defaults[1],lux:0,occupied:false,wake:1200,sleep:480,mode:'closed'});
+assert.deepEqual(rooms[2],defaults[2]);
+assert.equal(rate,8);
+const bad = {wake:600,sleep:780,lux:1001,occupied:'false',temp:null,target:42,mode:'manual'};
+assert.deepEqual(restore({rooms:[bad,null,null]}).rooms,defaults);
+assert.equal(restore({rate:-1}).rate,8);
+assert.deepEqual(load({getItem:()=>'{'}).rooms,defaults);
+const blocked=()=>{throw Error('Storage denied')};
+assert.deepEqual(load({getItem:blocked,setItem:blocked}).rooms,defaults);
+let value;
+load({getItem:()=>JSON.stringify({rooms,rate:0}),setItem:(_,s)=>value=s});
+assert.deepEqual(JSON.parse(value),{rooms,rate:0});
+console.log('PASS: partial settings, schedule recovery, unavailable storage and zero rate');

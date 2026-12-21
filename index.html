@@ -188,8 +188,31 @@ const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v,bind=(id
 const labels=['Living room','Bedroom','Study'],key='circadian.r3.v1';
 function defaults(){return labels.map((_,i)=>({wake:[420,390,480][i],sleep:[1380,1320,1350][i],temp:[26,23,24][i],target:24,lux:[375,100,250][i],occupied:true}))}
 let rooms=defaults(),idx=0,time=960,timer=null,rate=8;
-try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.rooms?.length===3){rooms=saved.rooms;rate=saved.rate}}catch{}
-function save(){try{localStorage.setItem(key,JSON.stringify({rooms,rate}))}catch{}}
+// Restore each control independently, except for the paired schedule.
+function inRange(v,min,max,scale=1){
+ return Number.isFinite(v)&&v>=min&&v<=max&&Math.abs(v*scale-Math.round(v*scale))<1e-8;
+}
+function restoreRoom(room,s){
+ if(!s||typeof s!=='object')return;
+ const {wake,sleep}=s;
+ if(inRange(wake,0,1439)&&Number.isInteger(wake)&&inRange(sleep,0,1439)&&Number.isInteger(sleep)
+    &&(sleep-wake+1440)%1440>180)Object.assign(room,{wake,sleep});
+ if(inRange(s.lux,0,1000))room.lux=s.lux;
+ if(inRange(s.temp,16,34,10))room.temp=s.temp;
+ if(inRange(s.target,16,30,2))room.target=s.target;
+ if(typeof s.occupied==='boolean')room.occupied=s.occupied;
+ if(['auto','open','closed'].includes(s.mode))room.mode=s.mode;
+}
+try{
+ const saved=JSON.parse(localStorage.getItem(key));
+ if(Array.isArray(saved?.rooms))rooms.forEach((room,i)=>restoreRoom(room,saved.rooms[i]));
+ if(inRange(saved?.rate,0,1000,100))rate=saved.rate;
+}catch{}
+function save(){
+ // Timers and HVAC state belong to this session only.
+ const settings=rooms.map(({until,hvac,...room})=>room);
+ try{localStorage.setItem(key,JSON.stringify({rooms:settings,rate}))}catch{}
+}
 const state=()=>rooms[idx], clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const attr=(id,attrs)=>Object.entries(attrs).forEach(([k,v])=>$(id).setAttribute(k,v));
 const money=v=>'₹'+v.toFixed(2);

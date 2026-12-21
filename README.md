@@ -8,7 +8,7 @@ Explore a day in three simulated rooms. Move the clock, change the sky, adjust a
 
 **[Open the browser simulator](https://jashpsavani015-droid.github.io/circadian-home/)** · [Download the project](https://github.com/jashpsavani015-droid/circadian-home/archive/refs/heads/main.zip)
 
-For offline use, extract the ZIP and open [index.html](index.html) in your browser. No installation, ESP32 or network connection is required. Room settings and the electricity rate are stored locally when browser storage is available.
+For offline use, extract the ZIP and open [index.html](index.html) in your browser. No installation, ESP32 or network connection is required. Room settings and the electricity rate are stored locally when browser storage is available. R3 keeps valid settings and restores defaults for damaged fields. Wake and sleep times reset together if the schedule is invalid. Reloading clears the temporary night light and recalculates the thermostat state.
 
 [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/jashpsavani015-droid/circadian-home/issues/new/choose) · [Releases](https://github.com/jashpsavani015-droid/circadian-home/releases)
 
