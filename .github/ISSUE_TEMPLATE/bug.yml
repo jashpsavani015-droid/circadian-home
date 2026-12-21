@@ -1,0 +1,28 @@
+name: Reproducible problem
+description: Report a simulator or controller result that differs from what you expected.
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Where did you see it?
+      options:
+        - R3 browser simulator
+        - R2 Node-RED
+        - Wokwi
+        - Documentation or automated tests
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include version, browser or runtime and synthetic room settings. Leave out private information.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed results
+      description: Include units and the time of day for numerical differences.
+    validations:
+      required: true

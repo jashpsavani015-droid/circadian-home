@@ -1,0 +1,17 @@
+name: Suggest an improvement
+description: Suggest an experiment or improvement to the simulator.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe a concrete use case and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: What would success look like?
+      description: Give an example with inputs and expected behaviour.
+    validations:
+      required: true
