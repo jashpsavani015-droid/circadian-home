@@ -1,0 +1,1051 @@
+[
+  {
+    "id": "circadian_all_tab",
+    "type": "tab",
+    "label": "Circadian Home · R2",
+    "disabled": false,
+    "info": "Release R2. Lighting, curtains, thermostat and bedside sensing. Launch using Start_Room.cmd. Dashboard http://localhost:1890/circadian"
+  },
+  {
+    "id": "cai_tick",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Update every second",
+    "x": 180,
+    "y": 620,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      },
+      {
+        "p": "payload"
+      }
+    ],
+    "topic": "tick",
+    "payload": "",
+    "payloadType": "date",
+    "repeat": "1",
+    "once": true,
+    "onceDelay": "0.5"
+  },
+  {
+    "id": "cai_controller",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Apply settings and update clock",
+    "x": 490,
+    "y": 620,
+    "wires": [
+      [
+        "cai_phase"
+      ]
+    ],
+    "func": "// Core Node-RED controller. All exposure values are model estimates.\nconst now=Date.now();\nconst defaults=()=>({wake:420,bed:1380,minute:720,clockMode:'paused',daylight:0,occupied:true,manual:false,manualBrightness:25,mqttEnabled:false,navUntil:0,thermostatMode:'auto',setpoint:24,hvac:'idle',history:[],events:[],seq:0,last:now});\nlet s=flow.get('circadianAll')||defaults();\nconst p=msg.payload||{};\nconst clamp=(n,a,b)=>Math.min(b,Math.max(a,n));\nconst time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');\nfunction log(t){s.events.unshift({at:new Date(now).toLocaleTimeString(),text:t});s.events=s.events.slice(0,25);}\nlet error='';\n// Upgrade existing room state on its first tick after deployment.\ns.windowDaylight ??= s.daylight;\ns.curtainMode ??= 'timed';\ns.manualOpening ??= 100;\n\ns.thermostatMode ??= 'auto';s.setpoint ??= 24;s.hvac ??= 'idle';\nif(msg.topic==='control'){\n const numeric={minute:[0,1439],daylight:[0,1000],manualBrightness:[0,100],manualOpening:[0,100],setpoint:[16,30],wake:[0,1439],bed:[0,1439]};\n for(const [key,range] of Object.entries(numeric)){\n  if(key in p && (!Number.isFinite(p[key]) || p[key]<range[0] || p[key]>range[1]))error='Invalid '+key;\n }\n const enums={clockMode:['paused','demo','realtime'],curtainMode:['timed','auto','manual','sensor'],thermostatMode:['auto','off']};\n for(const [key,values] of Object.entries(enums))if(key in p && !values.includes(p[key]))error='Invalid '+key;\n for(const key of ['occupied','manual','mqttEnabled'])if(key in p && typeof p[key]!=='boolean')error='Invalid '+key;\n const waking=p.wake??s.wake,bedtime=p.bed??s.bed;\n if(!Number.isInteger(waking)||!Number.isInteger(bedtime)||(bedtime-waking+1440)%1440<=180)error='Allow more than three waking hours before bed.';\n if(error){\n  msg._state=s;msg._now=now;msg._error=error;\n  return msg;\n }\n\n if(p.reset===true){\n  s={...defaults(), windowDaylight:0, curtainMode:'timed', manualOpening:100};\n }\n if (['auto','off'].includes(p.thermostatMode))s.thermostatMode=p.thermostatMode;\n if ('setpoint' in p){\n   if(Number.isFinite(p.setpoint) && p.setpoint>=16 && p.setpoint<=30)s.setpoint=Math.round(p.setpoint*2)/2;\n   else error='Set temperature between 16 and 30 °C.';\n }\n if (['timed','auto','manual','sensor'].includes(p.curtainMode)) s.curtainMode = p.curtainMode;\n if ('manualOpening' in p) {\n   if (Number.isInteger(p.manualOpening) && p.manualOpening >= 0 && p.manualOpening <= 100)\n     s.manualOpening = p.manualOpening;\n   else error = 'Curtain opening must be 0–100%.';\n }\n if('wake' in p || 'bed' in p){\n  const w=p.wake??s.wake,b=p.bed??s.bed;\n  if(!Number.isInteger(w)||!Number.isInteger(b)||w<0||w>1439||b<0||b>1439||((b-w+1440)%1440)<=180)error='Enter valid times with more than 3 waking hours before bed.';\n  else {s.wake=w;s.bed=b;}\n }\n for(const [k,max] of [['minute',1439],['daylight',1000],['manualBrightness',100]])if(k in p){\n  if(typeof p[k]!=='number'||!Number.isFinite(p[k])||p[k]<0||p[k]>max)error='Invalid '+k;\n  else if(k==='daylight'){\n     s.windowDaylight=p[k];\n     if(s.curtainMode==='timed')s.curtainMode='auto';\n   } else s[k]=p[k];\n }\n for(const k of ['occupied','manual','mqttEnabled'])if(typeof p[k]==='boolean')s[k]=p[k];\n if(['paused','demo','realtime'].includes(p.clockMode))s.clockMode=p.clockMode;\n if(p.endNavigation===true)s.navUntil=0;\n if(p.motion===true){s.navUntil=now+30000;log('Navigation requested for 30 real seconds (sleep phase only)');}\n if(p.clearHistory===true)s.history=[];\n if(error)log(error);else log('Controls updated');\n}else if(s.clockMode==='demo')s.minute=(s.minute+clamp((now-s.last)/1000,0,5)*12)%1440;\nif(s.clockMode==='realtime'){const d=new Date(now);s.minute=d.getHours()*60+d.getMinutes()+d.getSeconds()/60;}\nif(s.curtainMode==='timed'){\n // Simulated outdoor daylight: sunrise 06:00, sunset 18:00, peak 300 mEDI.\n const daylightAngle = Math.PI * (s.minute - 360) / 720;\n s.windowDaylight = s.minute > 360 && s.minute < 1080\n     ? Math.round(300 * Math.sin(daylightAngle)) : 0;\n}\ns.last=now;\n\nmsg._state=s;msg._now=now;msg._error=error;return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_mqttout",
+    "type": "mqtt out",
+    "z": "circadian_all_tab",
+    "name": "Virtual lamp commands",
+    "x": 1720,
+    "y": 620,
+    "wires": [],
+    "topic": "",
+    "qos": "0",
+    "retain": "false",
+    "broker": "cai_broker"
+  },
+  {
+    "id": "cai_ack",
+    "type": "mqtt in",
+    "z": "circadian_all_tab",
+    "name": "ESP32 acknowledgement",
+    "x": 1340,
+    "y": 750,
+    "wires": [
+      [
+        "cai_remember"
+      ]
+    ],
+    "topic": "circadian/r2-DEMOID/ack",
+    "qos": "0",
+    "datatype": "utf8",
+    "broker": "cai_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0
+  },
+  {
+    "id": "cai_remember",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Remember acknowledgement",
+    "x": 1680,
+    "y": 750,
+    "wires": [
+      []
+    ],
+    "outputs": 1,
+    "noerr": 0,
+    "func": "try {const p=JSON.parse(msg.payload); if(p && Number.isFinite(p.seq) && Number.isFinite(p.warm) && Number.isFinite(p.cool)) flow.set(\"circadianAllAck\",{...p,received:Date.now()});} catch(e) {} return null;"
+  },
+  {
+    "id": "cai_page",
+    "type": "http in",
+    "z": "circadian_all_tab",
+    "name": "GET /circadian dashboard",
+    "x": 450,
+    "y": 990,
+    "wires": [
+      [
+        "cai_html"
+      ]
+    ],
+    "url": "/circadian",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "cai_html",
+    "type": "template",
+    "z": "circadian_all_tab",
+    "name": "Complete dashboard",
+    "x": 790,
+    "y": 990,
+    "wires": [
+      [
+        "cai_pageresponse"
+      ]
+    ],
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "plain",
+    "template": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"theme-color\" content=\"#f4f2ed\"><title>Circadian Home · R2</title><style>\n:root{--paper:#f5f3ef;--ink:#242923;--muted:#5d675f;--edge:#d9dbd3;--card:#fffefa;--accent:#466356;color-scheme:light}\n*{box-sizing:border-box}html{overflow-y:scroll;scrollbar-gutter:stable}body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;color:var(--ink);background:linear-gradient(155deg,#e3e7de 0%,var(--paper) 35%,#f0ebe3 100%);min-height:100vh}\nmain{width:min(1200px,100%);margin:auto;padding:36px clamp(16px,4vw,58px) 34px}h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5vw,54px);line-height:1.06;letter-spacing:-.055em;font-weight:650}\nh2{font-size:21px;letter-spacing:-.04em}h3{font-size:16px;letter-spacing:-.02em}button,input,select{font:inherit;color:inherit}\nbutton,select,input:not([type=checkbox]):not([type=range]){border:1px solid var(--edge);border-radius:12px;background:#fffefa;padding:9px 12px;min-height:42px}button{cursor:pointer}button:hover{background:#f0f1eb}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,svg [tabindex]:focus-visible{outline:3px solid #557e66;outline-offset:3px}button:disabled{opacity:.55;cursor:default}select,input{max-width:100%}input[type=range]{width:100%;accent-color:var(--accent);margin:10px 0}button.active{background:var(--ink);color:white;border-color:var(--ink)}button.primary{background:var(--accent);color:white;border-color:var(--accent)}\n.top,.row,.heroHead{display:flex;justify-content:space-between;align-items:center;gap:12px}.top{padding-bottom:22px;border-bottom:1px solid #cbd0c6}.wordmark,.eyebrow,.tag,.small{font-size:12px;color:var(--muted)}.wordmark{font-weight:650;letter-spacing:.04em}.wordmark b{display:inline-block;width:15px;height:15px;vertical-align:-2px;border-radius:50%;background:linear-gradient(100deg,#426451 50%,#b6c4b2 50%);margin-right:7px}\n.tag{padding:5px 10px;background:#fff9;border:1px solid var(--edge);border-radius:100px}.title{margin:24px 0 16px}.eyebrow{letter-spacing:.11em;text-transform:uppercase;font-weight:600;font-size:10px}.scenes{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.scenes button{border-radius:30px;padding:8px 15px;min-height:40px}.scenes span{display:inline-block;margin-right:7px}.board{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(285px,1fr);gap:16px;align-items:start}.stack{display:grid;gap:12px}.card,details{background:var(--card);border:1px solid #ffffffc9;border-radius:22px;box-shadow:0 5px 22px #38463109}.card{padding:19px}.hero{padding:20px}.heroHead{margin-bottom:14px}.time,.readout,.value{font-variant-numeric:tabular-nums}.time{font-size:clamp(25px,3vw,39px);letter-spacing:-.06em;font-weight:520}.heroHead h2{font-size:23px}\n.room{border-radius:16px;overflow:hidden;background:#b6afa3;aspect-ratio:620/300;isolation:isolate}.room>svg{display:block;width:100%;height:100%;touch-action:pan-y}.room [role=button]{cursor:pointer}.room #leftFabric,.room #rightFabric{transition:transform .34s ease}.room #nightShade,.room #lampBeam{transition:opacity .3s ease}\n.heroFoot{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:14px;min-height:34px}.pill{border-radius:30px;background:#edf0e8;color:#395747;padding:6px 10px;font-size:12px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding-top:14px;margin-top:12px;border-top:1px solid var(--edge)}.metrics b{display:block;font-size:20px;font-weight:600;letter-spacing:-.04em}.metrics span,.note{font-size:12px;color:var(--muted)}.note{min-height:35px;margin-top:10px}.row+.row,.card .pair{margin-top:12px}.row>label,.row>div{min-width:0}.readout{font-size:27px;font-weight:570;letter-spacing:-.05em}.pair,.form{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.field{display:grid;gap:4px;font-size:12px;color:var(--muted)}.controlName{font-size:13px}.toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.toggle input{width:36px;height:21px;appearance:none;background:#c8ccc4;border-radius:20px;position:relative;cursor:pointer;margin:0;flex-shrink:0}.toggle input:checked{background:var(--accent)}.toggle input:before{content:\"\";position:absolute;width:15px;height:15px;left:3px;top:3px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #0002}.toggle input:checked:before{left:18px}.stepper{display:flex;align-items:center;gap:10px}.stepper button{width:39px;min-height:39px;padding:4px;font-size:21px;border-radius:50%}.stepper output{min-width:45px;text-align:center;font-variant-numeric:tabular-nums}.subrow{border-top:1px solid var(--edge);margin-top:13px;padding-top:12px}\n#device,#sensorInfo,#hvac,#exposureNote{min-height:1.5em}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}details{padding:14px 18px;align-self:start}summary{cursor:pointer;font-weight:600}details[open]>summary{margin-bottom:14px}.form{align-items:end}.form+.form,.form+p{margin-top:14px}.experiment{margin-top:12px}#studyResults{margin-top:12px}.notice{min-height:36px;color:#99473a;font-size:12px;padding:6px 0}footer{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px;margin-top:18px}#log{margin:8px 0;max-height:180px;overflow:auto;font-size:12px}canvas{width:100%;height:142px;display:block}\n@media(max-width:840px){.board{grid-template-columns:1fr}.stack{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.top{padding-bottom:12px}main{padding-top:20px}}\n@media(max-width:560px){.stack{grid-template-columns:1fr}.card{padding:16px}.scenes{gap:6px}.scenes button{padding:7px 11px;font-size:13px}.heroFoot{flex-wrap:wrap}.metrics b{font-size:18px}.metrics{gap:5px}.row{gap:8px}.title{margin:18px 0}.sceneButton{flex:1 1 40%}footer{flex-wrap:wrap}}\n@media(prefers-reduced-motion:reduce){*{transition:none!important}}\n.metrics.sensors{grid-template-columns:1fr 1fr}.metrics.sensors b{font-size:16px}#log{max-height:none;overflow:visible}.scenes span{font-family:Arial,sans-serif}input[type=range]:disabled{opacity:.45}</style></head><body><main>\n<header class=\"top\"><div class=\"wordmark\"><b></b>Circadian Home</div><div class=\"pair\"><span class=\"tag\">R2.0</span><span id=\"connection\" class=\"small\" role=\"status\">Connecting…</span></div></header>\n<div class=\"title\"><div class=\"eyebrow\">Home overview</div><h1>My bedroom</h1></div>\n<nav class=\"scenes\" aria-label=\"Room scenes\"><button class=\"sceneButton\" data-scene=\"day\"><span aria-hidden=\"true\">☀︎</span>Daylight</button><button class=\"sceneButton\" data-scene=\"evening\"><span aria-hidden=\"true\">◐</span>Wind down</button><button class=\"sceneButton\" data-scene=\"night\"><span aria-hidden=\"true\">☾</span>Good night</button><button class=\"sceneButton\" data-scene=\"away\"><span aria-hidden=\"true\">↗︎</span>Away</button></nav>\n<div class=\"board\"><section class=\"card hero\"><div class=\"heroHead\"><div><div class=\"eyebrow\">Room view</div><h2 id=\"phase\">Lighting overview</h2></div><div id=\"clock\" class=\"time\">--:--</div></div><div class=\"room\"><svg viewBox=\"0 0 620 300\" role=\"group\" aria-label=\"Interactive bedroom. Select the curtains or chair. Tap the lamp to adjust its output.\" xmlns=\"http://www.w3.org/2000/svg\">\n<defs><linearGradient id=\"wallTone\" x2=\"0\" y2=\"1\"><stop stop-color=\"#dcd6c6\"/><stop offset=\"1\" stop-color=\"#b7ac96\"/></linearGradient><linearGradient id=\"wood\"><stop stop-color=\"#746352\"/><stop offset=\".5\" stop-color=\"#988068\"/><stop offset=\"1\" stop-color=\"#715d4b\"/></linearGradient><pattern id=\"floorboards\" width=\"74\" height=\"22\" patternUnits=\"userSpaceOnUse\" patternTransform=\"skewX(-30)\"><rect width=\"74\" height=\"22\" fill=\"#9b806a\"/><path d=\"M0 0h74v22\" stroke=\"#806a59\" fill=\"none\"/></pattern><linearGradient id=\"glow\" x2=\"0\" y2=\"1\"><stop stop-color=\"#fff\" stop-opacity=\".75\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></linearGradient></defs>\n<rect width=\"620\" height=\"223\" fill=\"url(#wallTone)\"/><path d=\"M0 0l65 34v189L0 260z\" fill=\"#a99e8b\"/><path d=\"M620 0l-50 34v189l50 35z\" fill=\"#aea38e\"/><path d=\"M0 258l65-35h505l50 35v42H0z\" fill=\"url(#floorboards)\"/><path d=\"M65 221h505\" stroke=\"#776c5d\" stroke-width=\"6\"/>\n<g id=\"sceneCurtain\" tabindex=\"0\" role=\"button\" aria-label=\"Toggle curtains manually\"><title>Open or close curtains</title>\n<rect x=\"110\" y=\"44\" width=\"175\" height=\"120\" rx=\"2\" fill=\"#59564c\"/><rect id=\"skyPane\" x=\"115\" y=\"49\" width=\"165\" height=\"110\" fill=\"#a1c5df\"/><path d=\"M115 143l39-30 27 17 42-42 57 47v24H115z\" fill=\"#728b81\"/><path d=\"M115 141l34-15 49 18 42-26 40 20v21H115z\" fill=\"#586d60\"/><path d=\"M197 48v111 M115 108h165\" stroke=\"#645e52\" stroke-width=\"5\"/>\n<svg x=\"103\" y=\"43\" width=\"188\" height=\"126\" overflow=\"hidden\"><g id=\"leftFabric\"><rect width=\"95\" height=\"125\" fill=\"#697669\"/><path d=\"M8 0v123m18-123v123m18-123v123m18-123v123m18-123v123\" stroke=\"#536253\" stroke-width=\"4\"/></g><g id=\"rightFabric\"><rect x=\"94\" width=\"95\" height=\"125\" fill=\"#697669\"/><path d=\"M104 0v123m18-123v123m18-123v123m18-123v123m18-123v123\" stroke=\"#536253\" stroke-width=\"4\"/></g></svg><path d=\"M98 41h197\" stroke=\"#48473e\" stroke-width=\"5\"/><rect x=\"100\" y=\"38\" width=\"192\" height=\"131\" fill=\"transparent\"/></g>\n<g aria-label=\"Room thermostat\"><rect x=\"424\" y=\"109\" width=\"36\" height=\"27\" rx=\"4\" fill=\"#d7d8ca\" stroke=\"#92998c\"/><rect x=\"428\" y=\"113\" width=\"28\" height=\"13\" rx=\"2\" fill=\"#505b52\"/><text id=\"wallTemp\" x=\"442\" y=\"123\" text-anchor=\"middle\" font-size=\"8\" font-family=\"sans-serif\" fill=\"#f6f4de\">—</text><circle id=\"wallClimate\" cx=\"452\" cy=\"130\" r=\"2\" fill=\"#777e74\"/></g><g aria-label=\"Wall art and plant\"><rect x=\"470\" y=\"66\" width=\"52\" height=\"66\" fill=\"#65564c\"/><rect x=\"474\" y=\"70\" width=\"44\" height=\"58\" fill=\"#ede1cd\"/><circle cx=\"497\" cy=\"91\" r=\"12\" fill=\"#b98764\"/><path d=\"M474 122l15-17 13 7 16-12v28h-44z\" fill=\"#7b8e7e\"/><path d=\"M484 203h33l-6 27h-21z\" fill=\"#b88d71\"/><path d=\"M500 204v-46m0 27q-30-7-20-24 19 0 20 24m0-4q26-4 22-23-20 0-22 23\" stroke=\"#5b735c\" fill=\"#718b70\" stroke-width=\"3\"/></g>\n<path d=\"M24 225l52-37 77 13-36 47z\" fill=\"#e3d5c1\"/><path d=\"M23 228l96 19v20l-96-21z\" fill=\"#756557\"/><path d=\"M119 247l36-44v19l-36 45z\" fill=\"#5e5246\"/><path d=\"M30 221l42-29 30 5-41 31z\" fill=\"#fbf4e3\"/><path d=\"M63 228l36-29 52 9-34 36z\" fill=\"#89948a\"/>\n<g id=\"inBed\" display=\"none\" aria-label=\"Person in bed\"><ellipse cx=\"67\" cy=\"211\" rx=\"10\" ry=\"8\" fill=\"#ad8163\" transform=\"rotate(-18 67 211)\"/><path d=\"M57 211q-1-13 12-10l7 5q-10-2-16 8z\" fill=\"#4b392f\"/><path d=\"M74 214q8-8 19-3l22 9-12 11-29-10z\" fill=\"#526b63\"/><path d=\"M84 205l38 9-14 22-34-10z\" fill=\"#89948a\"/></g>\n<g id=\"onFeet\" display=\"none\" aria-label=\"Person standing\"><ellipse cx=\"210\" cy=\"241\" rx=\"15\" ry=\"3\" fill=\"#776a5e\"/><circle cx=\"212\" cy=\"189\" r=\"8\" fill=\"#ad8163\"/><path d=\"M205 186q0-11 13-5l1 4z\" fill=\"#4b392f\"/><path d=\"M207 198q7-4 13 2l4 19-21-1z\" fill=\"#526b63\"/><path d=\"M208 217l-6 21m15-20l5 20\" stroke=\"#494a45\" stroke-width=\"5\" stroke-linecap=\"round\"/></g>\n<path d=\"M296 177h121l17 10H285z\" fill=\"url(#wood)\"/><path d=\"M296 188v44m122-44v44\" stroke=\"#504b40\" stroke-width=\"5\"/><rect x=\"332\" y=\"143\" width=\"47\" height=\"29\" rx=\"2\" fill=\"#50564e\"/><rect x=\"335\" y=\"146\" width=\"41\" height=\"22\" fill=\"#9caeaa\"/><path d=\"M356 171v6\" stroke=\"#50564e\" stroke-width=\"4\"/>\n<g id=\"sceneChair\" role=\"button\" tabindex=\"0\" aria-label=\"Toggle room occupancy\"><title>Toggle room occupancy</title><rect x=\"327\" y=\"178\" width=\"52\" height=\"65\" fill=\"transparent\"/><g id=\"occupant\" display=\"none\"><circle cx=\"351\" cy=\"165\" r=\"9\" fill=\"#ad8163\"/><path d=\"M340 193v-11q11-20 23 0v11z\" fill=\"#526b63\"/></g><rect x=\"333\" y=\"191\" width=\"39\" height=\"17\" rx=\"5\" fill=\"#514e43\"/><path d=\"M335 207l-3 29m37-29l3 29\" stroke=\"#514e43\" stroke-width=\"4\"/></g>\n<path d=\"M349 0v34\" stroke=\"#504c43\" stroke-width=\"2\"/><path d=\"M329 51q3-18 20-18t20 18z\" fill=\"#635e52\"/><rect id=\"fixture\" x=\"328\" y=\"51\" width=\"42\" height=\"4\" rx=\"2\"/><path id=\"lampBeam\" d=\"M329 55h40l69 143H261z\" fill=\"url(#glow)\" pointer-events=\"none\"/><rect id=\"nightShade\" width=\"620\" height=\"300\" pointer-events=\"none\" fill=\"#0e1824\" opacity=\".1\"/><g role=\"button\" tabindex=\"0\" id=\"sceneLamp\" aria-label=\"Toggle manual lamp\"><title>Toggle lamp · manual brightness</title><rect x=\"315\" y=\"15\" width=\"67\" height=\"53\" fill=\"transparent\"/></g></svg></div>\n<div class=\"heroFoot\"><span id=\"pose\" class=\"pill\">Bedroom</span><label class=\"toggle\"><input type=\"checkbox\" id=\"occupied\" role=\"switch\">Occupied</label></div>\n<div class=\"metrics\"><div><span>Lamp</span><b id=\"bright\">—</b></div><div><span>Curtain open</span><b id=\"opening\">—</b></div><div><span>Room temp.</span><b id=\"temp\">—</b></div></div>\n<p id=\"exposureNote\" class=\"note\"></p><div class=\"row subrow\"><span class=\"controlName\">Bedside light</span><button id=\"motion\">Activate · 30 s</button></div>\n<div class=\"metrics sensors\"><div><span>Window sensor</span><b id=\"windowLux\">—</b></div><div><span>Bedside sensor</span><b id=\"range\">—</b></div></div><div class=\"row subrow\"><div><span class=\"controlName\">Simulated ESP32</span><div id=\"device\" class=\"small\">Local room</div></div><label class=\"toggle\"><input id=\"mqtt\" type=\"checkbox\" role=\"switch\" aria-label=\"Connect Wokwi via MQTT\"></label></div></section>\n<div class=\"stack\"><section class=\"card\"><div class=\"row\"><div><div class=\"eyebrow\">01 / Lighting</div><h3>Adaptive lamp</h3></div><label class=\"toggle\"><span>Auto</span><input id=\"lampAuto\" type=\"checkbox\" role=\"switch\" aria-label=\"Automatic lamp brightness\"></label></div><div class=\"subrow row\"><label class=\"small\" for=\"manual\">Manual level</label><output id=\"manualOut\"></output></div><input id=\"manual\" type=\"range\" min=\"0\" max=\"100\" aria-label=\"Manual lamp level\"></section>\n<section class=\"card\"><div class=\"row\"><div><div class=\"eyebrow\">02 / Daylight</div><h3>Window curtains</h3></div><label class=\"toggle\"><span>Auto</span><input id=\"curtainAuto\" type=\"checkbox\" role=\"switch\" aria-label=\"Automatic curtains\"></label></div>\n<div class=\"row subrow\"><label class=\"controlName\" for=\"source\">Daylight source</label><select id=\"source\"><option value=\"timed\">Room clock</option><option value=\"sensor\">Window sensor</option><option value=\"auto\">Test value</option></select></div><div id=\"curtainInfo\" class=\"small\"></div>\n<div id=\"manualCurtainRow\" hidden><label class=\"small\" for=\"curtainRange\">Curtain opening</label><input id=\"curtainRange\" type=\"range\" min=\"0\" max=\"100\"></div>\n<div id=\"testDayRow\" hidden><label class=\"small\" for=\"testDay\">Available daylight · mEDI</label><input id=\"testDay\" type=\"number\" min=\"0\" max=\"1000\"></div></section>\n<section class=\"card\"><div class=\"row\"><div><div class=\"eyebrow\">03 / Climate</div><h3>Thermostat</h3></div><label class=\"toggle\"><span>Auto</span><input id=\"climateAuto\" type=\"checkbox\" role=\"switch\" aria-label=\"Automatic thermostat\"></label></div>\n<div class=\"row subrow\"><span class=\"small\">Target</span><div class=\"stepper\"><button id=\"minus\" aria-label=\"Lower target\">−</button><output id=\"target\">24°C</output><button id=\"plus\" aria-label=\"Raise target\">+</button></div></div><div id=\"hvac\" class=\"small\"></div></section></div></div>\n<div id=\"notice\" class=\"notice\" role=\"status\"></div>\n<div class=\"split\"><details><summary>Schedule &amp; clock</summary>\n<form id=\"schedule\" class=\"form\"><label class=\"field\">Wake<input id=\"wake\" type=\"time\" required></label><label class=\"field\">Bedtime<input id=\"bed\" type=\"time\" required></label><button>Apply</button></form>\n<div class=\"form\"><label class=\"field\">Clock<select id=\"mode\"><option value=\"paused\">Paused</option><option value=\"demo\">24 hours in 2 minutes</option><option value=\"realtime\">Local time</option></select></label></div>\n<form id=\"timeForm\" class=\"form\"><label class=\"field\">Test time<input id=\"time\" type=\"time\" value=\"12:00\" required></label><button>Set time</button></form></details>\n<details id=\"readings\"><summary>Sensors &amp; history</summary><p id=\"sensorInfo\" class=\"small\"></p><canvas id=\"chart\" width=\"720\" height=\"142\" aria-label=\"Estimated melanopic exposure history\"></canvas><p class=\"small\">Estimated exposure (green) · Phase reference (amber)</p><div class=\"pair\"><button id=\"csv\">Export CSV</button><button id=\"clear\">Clear history</button></div><div id=\"log\"></div></details></div>\n<details class=\"experiment\"><summary>Daylight study</summary><div class=\"form\"><label class=\"field\">Sky<select id=\"sky\"><option value=\"clear\">Clear</option><option value=\"overcast\">Overcast</option></select></label><label class=\"field\">Room use<select id=\"use\"><option value=\"home\">Occupied all day</option><option value=\"away\">Away 09:00–17:00</option></select></label><button id=\"run\">Run day</button></div><div id=\"studyResults\" hidden><p id=\"energies\"></p><label class=\"small\">Inspect time<input id=\"cursor\" type=\"range\" min=\"0\" max=\"95\" value=\"48\"></label><p id=\"sample\"></p><button id=\"applySample\">Apply to room</button></div></details>\n<footer><span>Indoor lighting &amp; climate</span><span>Modelled light exposure · R2.0</span></footer></main><script>'use strict';\nconst el=id=>document.getElementById(id);\nlet room=null, sampleDay=null, busy=false, pending=0, revision=0, queue=Promise.resolve();\nlet lastLog='', lastCurtainSource='timed';\nconst dirty=new Set();\nfunction text(id,value){const node=el(id),v=String(value);if(node.textContent!==v)node.textContent=v;}\nfunction value(id,v){const node=el(id);if(!dirty.has(id)&&node.value!==String(v))node.value=v;}\nfunction checked(id,v){if(el(id).checked!==!!v)el(id).checked=!!v;}\nfunction attr(id,key,v){const node=el(id);if(node.getAttribute(key)!==String(v))node.setAttribute(key,v);}\nfunction show(id,on){el(id).hidden=!on;}\nfunction minutes(s){const [hour,minute]=s.split(':').map(Number);return hour*60+minute;}\nfunction message(msg){text('notice',msg);}\nfunction send(command){\n    revision++;pending++;\n    queue=queue.then(async()=>{\n        try {\n            const payload=typeof command==='function'?command(room):command;\n            if(!payload)return;\n            const res=await fetch('/circadian/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)});\n            const data=await res.json();\n            if(!res.ok)throw Error(data.lastError||'Could not update room.');\n            room=data;\n            message('');\n            if(pending===1)render(data);\n        } catch(err){message(err.message);}\n        finally{pending--;}\n    });\n    return queue;\n}\nasync function poll(){\n    if(busy||pending||document.hidden)return;\n    busy=true;\n    const at=revision;\n    try {\n        const detailed=el('readings').open;\n        const res=await fetch('/circadian/state'+(detailed?'':'?brief=1'),{cache:'no-store',signal:AbortSignal.timeout(6000)});\n        const s=await res.json();\n        if(!res.ok||s.build!=='R2.0')throw Error('Waiting for R2');\n        if(pending||at!==revision)return;\n        room=s;render(s);\n    } catch {if(at===revision&&!pending)text('connection','Reconnecting…');}\n    finally {busy=false;}\n}\nfunction render(s){\n    text('connection','● Live');\n    text('clock',s.clock);text('phase',s.navigation?'Night movement':s.phase);\n    text('bright',s.brightness+'%');text('opening',s.curtainOpening+'%');\n    const temp=s.sensors?.temperature,range=s.sensors?.distance,lux=s.sensors?.daylightLux;\n    text('temp',Number.isFinite(temp)?temp+'°C':'—');\n    text('wallTemp',Number.isFinite(temp)?temp+'°':'—');\n    attr('wallClimate','fill',s.hvac==='heating'?'#e19250':s.hvac==='cooling'?'#77bbe4':'#777e74');\n    text('exposureNote',s.totalEDI+' mEDI estimated at eye level · '+(s.brightness?s.cct+' K':'Lamp off')+' · '+s.estimatedPower+' W');\n    text('windowLux',Number.isFinite(lux)?lux+' lx':'—');text('range',Number.isFinite(range)?range+' cm':'—');\n    text('device',s.mqttEnabled?(s.esp32==='receiving'?'Connected':'Waiting for Wokwi'):'Local controls');\n    checked('mqtt',s.mqttEnabled);checked('occupied',s.occupied);checked('lampAuto',!s.manual);\n    value('manual',s.manualBrightness);el('manual').disabled=!s.manual;\n    if(!dirty.has('manual'))text('manualOut',s.manualBrightness+'%');\n    checked('curtainAuto',s.curtainMode!=='manual');\n    if(s.curtainMode!=='manual')lastCurtainSource=s.curtainMode;\n    value('source',lastCurtainSource);value('curtainRange',s.manualOpening);value('testDay',s.windowDaylight);\n    el('source').disabled=s.curtainMode==='manual';show('manualCurtainRow',s.curtainMode==='manual');show('testDayRow',s.curtainMode==='auto');\n    text('curtainInfo',s.curtainMode==='sensor'&&!s.daylightSensorReady?'Waiting for window sensor':s.curtainOpening+'% open · '+s.daylight+' mEDI admitted');\n    checked('climateAuto',s.thermostatMode==='auto');text('target',s.setpoint+'°C');\n    el('minus').disabled=s.setpoint<=16;el('plus').disabled=s.setpoint>=30;\n    text('hvac',({heating:'Heating',cooling:'Cooling',idle:'At target',off:'Switched off',vacant:'Standby · vacant',waiting:'Waiting for temperature sensor'})[s.hvac]||'Standby');\n    text('sensorInfo','Window '+(Number.isFinite(lux)?lux+' lx':'—')+' · Bedside '+(Number.isFinite(range)?range+' cm':'—')+' · Room '+(Number.isFinite(temp)?temp+'°C':'—'));\n    value('wake',s.wakeText);value('bed',s.bedText);value('mode',s.clockMode);\n    el('motion').disabled=!s.occupied||s.phase!=='Sleep';\n    text('motion',s.navigation?s.navigationSeconds+' s left':'Activate · 30 s');\n    const pose=!s.occupied?'away':s.navigation?'onFeet':s.phase==='Sleep'?'inBed':'occupant';\n    ['occupant','inBed','onFeet'].forEach(id=>attr(id,'display',id===pose?'inline':'none'));\n    text('pose',({away:'Room vacant',onFeet:'Up at night',inBed:'In bed',occupant:'At desk'})[pose]);\n    const color=s.phase==='Daytime'?'#fff6d5':'#ffc179';\n    attr('fixture','fill',s.brightness?color:'#65635a');\n    el('glow').firstElementChild.setAttribute('stop-color',color);\n    el('lampBeam').style.opacity=s.brightness/100;\n    el('nightShade').style.opacity=Math.max(.03,.68-Math.min(1,(s.daylight+s.lampLux)/330)*.65);\n    attr('skyPane','fill',s.windowDaylight>0?'#b9d4dc':'#495968');\n    const shift=s.curtainOpening*.85;\n    el('leftFabric').style.transform='translateX(-'+shift+'px)'; el('rightFabric').style.transform='translateX('+shift+'px)';\n    if(el('readings').open && s.history){\n        draw(s.history);\n        const signature=JSON.stringify(s.events);\n        if(lastLog!==signature){lastLog=signature;text('log',s.events.slice(0,6).map(e=>e.at+' · '+e.text).join('\\n'));el('log').style.whiteSpace='pre-line';}\n    }\n}\nfunction draw(history){\n    const c=el('chart'), g=c.getContext('2d');\n    if(!g)return;\n    const max=Math.max(300,...history.map(x=>x.totalEDI));\n    g.clearRect(0,0,c.width,c.height);g.font='11px sans-serif';g.fillStyle='#57685c';\n    for(let i=0;i<4;i++){const y=119-i*33;g.fillText(Math.round(i*max/3),2,y+3);g.strokeStyle='#e3e6dd';g.beginPath();g.moveTo(36,y);g.lineTo(714,y);g.stroke();}\n    for(const [key,color] of [['reference','#bc863a'],['totalEDI','#4c725a']]){\n        g.strokeStyle=color;g.lineWidth=2;g.beginPath();\n        history.forEach((r,i)=>{const x=36+678*i/Math.max(1,history.length-1),y=119-r[key]/max*99;i?g.lineTo(x,y):g.moveTo(x,y);});\n        g.stroke();\n    }\n}\nfunction csv(history){\n    const keys=['time','phase','brightness','daylight','totalEDI','reference','rule','occupied'];\n    const link=document.createElement('a');const blob=new Blob([[keys.join(','),...history.map(row=>keys.map(k=>row[k]).join(','))].join('\\n')],{type:'text/csv'});\n    link.href=URL.createObjectURL(blob);link.download='circadian-room.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);\n}\nfunction button(id,fn){el(id).addEventListener('click',fn);}\nfunction change(id,fn){el(id).addEventListener('change',()=>{dirty.delete(id);send(fn(el(id)));});}\n['manual','curtainRange','testDay','wake','bed'].forEach(id=>el(id).addEventListener('input',()=>dirty.add(id)));\nel('manual').addEventListener('input',()=>text('manualOut',el('manual').value+'%'));\nchange('occupied',i=>({occupied:i.checked}));change('mqtt',i=>({mqttEnabled:i.checked}));\nchange('lampAuto',i=>({manual:!i.checked}));change('manual',i=>({manualBrightness:+i.value}));\nchange('curtainAuto',i=>({curtainMode:i.checked?lastCurtainSource:'manual',manualOpening:room?.curtainOpening??100}));\nchange('source',i=>({curtainMode:i.value}));change('curtainRange',i=>({manualOpening:+i.value}));\nchange('testDay',i=>({daylight:+i.value}));change('climateAuto',i=>({thermostatMode:i.checked?'auto':'off'}));\nchange('mode',i=>({clockMode:i.value}));button('motion',()=>send({motion:true}));\nbutton('minus',()=>send(s=>s?{setpoint:Math.max(16,s.setpoint-.5)}:null));\nbutton('plus',()=>send(s=>s?{setpoint:Math.min(30,s.setpoint+.5)}:null));\nel('schedule').onsubmit=e=>{e.preventDefault();const wake=minutes(el('wake').value),bed=minutes(el('bed').value);\n    if((bed-wake+1440)%1440<=180){message('Allow more than three waking hours before bedtime.');return;}\n    dirty.delete('wake');dirty.delete('bed');send({wake,bed});};\nel('timeForm').onsubmit=e=>{e.preventDefault();send({minute:minutes(el('time').value),clockMode:'paused'});};\ndocument.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>send(s=>{\n    if(!s)return null;\n    const name=b.dataset.scene;if(name==='away')return {occupied:false,endNavigation:true};\n    const awake=(s.bed-s.wake+1440)%1440;\n    const minute=name==='night'?s.bed:name==='evening'?(s.bed-120+1440)%1440:(s.wake+Math.floor((awake-180)/2))%1440;\n    return {minute,clockMode:'paused',curtainMode:'timed',occupied:true,manual:false,endNavigation:true};\n}));\nfunction sceneAction(id,fn){const node=el(id);node.onclick=fn;node.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();fn();}};}\nsceneAction('sceneCurtain',()=>send(s=>s?{curtainMode:'manual',manualOpening:s.curtainOpening>=50?0:100}:null));\nsceneAction('sceneLamp',()=>send(s=>s?{manual:true,manualBrightness:s.brightness>0?0:50}:null));\nsceneAction('sceneChair',()=>send(s=>s?{occupied:!s.occupied}:null));\nel('readings').addEventListener('toggle',()=>{if(el('readings').open)poll();});\nbutton('clear',()=>send({clearHistory:true}));\nbutton('csv',async()=>{try{const response=await fetch('/circadian/state',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!response.ok)throw Error();csv((await response.json()).history);}catch{message('Could not export history.');}});\nfunction inspect(){if(!sampleDay)return;const r=sampleDay.rows[+el('cursor').value];text('sample',r.time+' · '+r.phase+' · Lamp '+r.brightness+'% · '+r.edi+' mEDI');}\nel('cursor').oninput=inspect;\n['sky','use'].forEach(id=>el(id).onchange=()=>{sampleDay=null;show('studyResults',false);});\nbutton('run',async()=>{el('run').disabled=true;el('sky').disabled=el('use').disabled=true;try{\n    const q=new URLSearchParams({sky:el('sky').value,use:el('use').value});\n    const res=await fetch('/circadian/experiment?'+q,{cache:'no-store',signal:AbortSignal.timeout(12000)});\n    if(!res.ok)throw Error('Experiment unavailable');\n    sampleDay=await res.json();text('energies','Adaptive '+sampleDay.energyWh+' Wh · Fixed 12 W lamp '+sampleDay.fixedWh+' Wh');show('studyResults',true);inspect();\n}catch(e){message(e.message);}finally{el('run').disabled=false;el('sky').disabled=el('use').disabled=false;}});\nbutton('applySample',()=>{if(!sampleDay||!room)return;\n    if(sampleDay.wake!==room.wakeText||sampleDay.bed!==room.bedText){message('Schedule changed. Run the day again.');return;}\n    const r=sampleDay.rows[+el('cursor').value];send({minute:r.minute,daylight:r.daylight,occupied:r.occupied,manual:false,manualOpening:100,curtainMode:'manual',clockMode:'paused',endNavigation:true});});\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});\npoll();setInterval(poll,1000);\n</script></body></html>\n",
+    "output": "str"
+  },
+  {
+    "id": "cai_pageresponse",
+    "type": "http response",
+    "z": "circadian_all_tab",
+    "name": "Dashboard page",
+    "x": 1110,
+    "y": 990,
+    "wires": [],
+    "statusCode": "",
+    "headers": {
+      "Cache-Control": "no-store"
+    }
+  },
+  {
+    "id": "cai_state",
+    "type": "http in",
+    "z": "circadian_all_tab",
+    "name": "GET live state",
+    "x": 450,
+    "y": 1070,
+    "wires": [
+      [
+        "cai_read"
+      ]
+    ],
+    "url": "/circadian/state",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "cai_read",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Return model state",
+    "x": 790,
+    "y": 1070,
+    "wires": [
+      [
+        "cai_stateresponse"
+      ]
+    ],
+    "outputs": 1,
+    "noerr": 0,
+    "func": "const state=flow.get('circadianAll');\nmsg.headers={'Content-Type':'application/json','Cache-Control':'no-store'};\nif(!state){msg.payload={error:'Starting'};return msg;}\nconst ack=flow.get('circadianAllAck');\nconst {history,events,...summary}=state;\nmsg.payload=msg.req?.query?.brief==='1'?summary:{...summary,history,events};\nmsg.payload.esp32=state.mqttEnabled&&ack&&Date.now()-ack.received<6000?'receiving':'not confirmed';\nreturn msg;"
+  },
+  {
+    "id": "cai_stateresponse",
+    "type": "http response",
+    "z": "circadian_all_tab",
+    "name": "State JSON",
+    "x": 1110,
+    "y": 1070,
+    "wires": [],
+    "statusCode": "",
+    "headers": {
+      "Cache-Control": "no-store"
+    }
+  },
+  {
+    "id": "cai_control",
+    "type": "http in",
+    "z": "circadian_all_tab",
+    "name": "POST user controls",
+    "x": 450,
+    "y": 1150,
+    "wires": [
+      [
+        "cai_validate"
+      ]
+    ],
+    "url": "/circadian/control",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "cai_validate",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Validate request",
+    "x": 790,
+    "y": 1150,
+    "wires": [
+      [
+        "cai_controller"
+      ],
+      [
+        "cai_controlresponse"
+      ]
+    ],
+    "outputs": 2,
+    "noerr": 0,
+    "func": "if(!msg.payload || typeof msg.payload!==\"object\" || Array.isArray(msg.payload)){msg.statusCode=400;msg.payload={lastError:\"Expected JSON object\"};return [null,msg];}msg.topic=\"control\";return [msg,null];"
+  },
+  {
+    "id": "cai_controlresponse",
+    "type": "http response",
+    "z": "circadian_all_tab",
+    "name": "Control result",
+    "x": 1720,
+    "y": 900,
+    "wires": [],
+    "statusCode": "",
+    "headers": {
+      "Cache-Control": "no-store"
+    }
+  },
+  {
+    "id": "cai_broker",
+    "type": "mqtt-broker",
+    "name": "Public MQTT test broker",
+    "broker": "broker.hivemq.com",
+    "port": "1883",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "closeTopic": "",
+    "willTopic": ""
+  },
+  {
+    "id": "cai_phase",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Identify lighting phase",
+    "x": 790,
+    "y": 620,
+    "wires": [
+      [
+        "cai_profile"
+      ]
+    ],
+    "func": "const s=msg._state;\nconst awake=(s.bed-s.wake+1440)%1440,elapsed=(s.minute-s.wake+1440)%1440;\ns.phase=elapsed>=awake?'Sleep':elapsed>=awake-180?'Evening':'Daytime';\n\nmsg.payload={simulatedTime:Math.floor(s.minute/60).toString().padStart(2,\"0\")+\":\"+Math.floor(s.minute%60).toString().padStart(2,\"0\"),phase:s.phase};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_profile",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Select lighting profile",
+    "x": 1070,
+    "y": 620,
+    "wires": [
+      [
+        "cai_calculate"
+      ]
+    ],
+    "func": "const s=msg._state,now=msg._now;\nconst navigation=s.phase==='Sleep'&&s.occupied&&s.navUntil>now;\nif(s.phase!=='Sleep')s.navUntil=0;\ns.navigation=navigation;s.navigationSeconds=navigation?Math.ceil((s.navUntil-now)/1000):0;\ns.cct=s.phase==='Daytime'?5000:2200;\ns.ratio=s.phase==='Daytime'?.8:.2;\ns.reference=s.phase==='Daytime'?250:s.phase==='Evening'||navigation?10:1;\ns.rule=s.phase==='Daytime'?'minimum':'maximum';\ns.target=s.phase==='Daytime'?250:s.phase==='Evening'?8:navigation?2:0;\ns.fullLux=500;\n\nmsg.payload={...msg.payload,cctTargetK:s.cct,referenceMelanopicEDI:s.reference,exposureRule:s.rule};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_calculate",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Calculate simulated light output",
+    "x": 1380,
+    "y": 620,
+    "wires": [
+      [
+        "cai_mqttout"
+      ],
+      [
+        "cai_controlresponse"
+      ],
+      [
+        "cai_debug"
+      ],
+      [
+        "cai_lab_step"
+      ]
+    ],
+    "func": "const s=msg._state,now=msg._now,error=msg._error;\nconst clamp=(n,a,b)=>Math.min(b,Math.max(a,n));\nconst time=n=>String(Math.floor(n/60)).padStart(2,\"0\")+\":\"+String(Math.floor(n%60)).padStart(2,\"0\");\nconst navigation=s.navigation;\nconst latestSensors=flow.get('roomSensors');\nconst sensorLive=s.mqttEnabled && latestSensors && now-latestSensors.at<6000;\nif(s.curtainMode==='sensor'){\n s.windowDaylight=sensorLive && Number.isFinite(latestSensors.daylightLux)\n     ? Math.min(1000,latestSensors.daylightLux*0.8) : 0;\n}\ns.daylightSensorReady=!!(sensorLive && Number.isFinite(latestSensors.daylightLux));\ns.build='R2.0';\n\n// Preview samples use an open curtain. The live room retains its selected mode.\nconst available = s.windowDaylight ?? s.daylight;\nlet opening = s.manualOpening ?? 100;\nif (s.curtainMode === 'auto' || s.curtainMode === 'timed' || s.curtainMode === 'sensor') {\n    // Admit daylight up to the active target. Close for privacy during sleep.\n    opening = s.phase === 'Sleep' ? 0 : available > 0\n        ? Math.min(100, Math.floor(100 * s.target / available)) : 0;\n}\ns.curtainOpening = opening;\ns.daylight = +(available * opening / 100).toFixed(3);\nlet required=Math.max(0,s.target-s.daylight);\nlet brightness=clamp(required/(s.fullLux*s.ratio)*100,0,100);\nif(s.manual)brightness=s.manualBrightness;\nif(!s.occupied)brightness=0;\ns.brightness=+brightness.toFixed(3);\ns.lampLux=s.fullLux*s.brightness/100;\ns.lampEDI=s.lampLux*s.ratio;\ns.totalEDI=+(s.daylight+s.lampEDI).toFixed(3);\ns.meetsReference=s.rule==='minimum'?s.totalEDI>=s.reference:s.totalEDI<=s.reference;\ns.assessment=!s.occupied?'Unoccupied — exposure target not assessed':s.meetsReference?'Reference met in model':'Reference NOT met in model';\ns.reason=!s.occupied?'Vacant: artificial light off':s.manual?'Manual override — exposure check remains active':navigation?'Temporary navigation light':s.phase==='Sleep'?'Sleep: main light off':'Automatic daylight compensation';\nif(s.occupied&&!s.meetsReference&&s.rule==='maximum'&&s.daylight>s.reference)s.reason+='; external light alone exceeds limit — reduce daylight/close blinds';\ns.clock=time(s.minute);s.wakeText=time(s.wake);s.bedText=time(s.bed);s.eveningText=time((s.bed-180+1440)%1440);\ns.estimatedPower=+(12*s.brightness/100).toFixed(3);\n// Logical channels represent two assumed source profiles, not calibrated spectral mixing.\ns.warm=s.phase==='Daytime'?0:Math.round(s.brightness*2.55);\ns.cool=s.phase==='Daytime'?Math.round(s.brightness*2.55):0;\nif (msg.experiment) {\n    const run = msg.experiment;\n    run.rows.push({time: s.clock, minute: s.minute, phase: s.phase, daylight: s.daylight,\n        occupied: s.occupied, brightness: s.brightness, edi: s.totalEDI, met: s.meetsReference});\n    run.energyWh += s.estimatedPower * 0.25;\n    if (s.occupied && s.phase !== 'Sleep') run.fixedWh += 12 * 0.25;\n    if (run.rows.length < 96) return [null, null, null, msg];\n    msg.payload = {rows: run.rows, wake: s.wakeText, bed: s.bedText,\n        energyWh: +run.energyWh.toFixed(1), fixedWh: run.fixedWh};\n    msg.headers = {'Content-Type': 'application/json', 'Cache-Control': 'no-store'};\n    return [null, msg, null, null];\n}\ns.seq++;s.updated=now;s.lastError=error;\ns.history.push({time:s.clock,phase:s.phase,brightness:s.brightness,daylight:s.daylight,totalEDI:s.totalEDI,reference:s.reference,rule:s.rule,occupied:s.occupied});s.history=s.history.slice(-600);\nconst sensors=flow.get('roomSensors');\ns.sensors=s.mqttEnabled && sensors && now-sensors.at<6000 ? sensors : null;\nconst temperature=s.sensors?.temperature;\nconst previous=s.hvac;\nif(s.thermostatMode==='off')s.hvac='off';\nelse if(!Number.isFinite(temperature))s.hvac='waiting';\nelse if(!s.occupied)s.hvac='vacant';\nelse {\n    // Start beyond a 0.5 C band; continue until the setpoint is reached.\n    const continueHeating=previous==='heating' && temperature<s.setpoint;\n    const continueCooling=previous==='cooling' && temperature>s.setpoint;\n    if(continueHeating || temperature<=s.setpoint-0.5)s.hvac='heating';\n    else if(continueCooling || temperature>=s.setpoint+0.5)s.hvac='cooling';\n    else s.hvac='idle';\n}\nif(previous!==s.hvac){\n    s.events.unshift({at:new Date(now).toLocaleTimeString(),text:'Thermostat: '+s.hvac});\n    s.events=s.events.slice(0,25);\n}\nflow.set('circadianAll',s);\nconst ack=flow.get('circadianAllAck');\nconst view={...s,esp32:s.mqttEnabled&&ack&&now-ack.received<6000?'receiving':'not confirmed',ack:ack||null};\nlet http=null;\nif(msg.res){msg.statusCode=error?400:200;msg.headers={'Content-Type':'application/json','Cache-Control':'no-store'};msg.payload=view;http=msg;}\nconst mqtt=s.mqttEnabled?{topic:'circadian/r2-DEMOID/output',payload:JSON.stringify({seq:s.seq,warm:s.warm,cool:s.cool,brightness:s.brightness,phase:s.phase,curtainOpening:s.curtainOpening,heating:s.hvac===\"heating\",cooling:s.hvac===\"cooling\",hvac:s.hvac,setpoint:s.setpoint,clock:s.clock}),qos:'0',retain:false}:null;\nconst report=msg.topic==='control'?{payload:{simulatedTime:s.clock,phase:s.phase,bedtime:s.bedText,wakeTime:s.wakeText,eveningStart:s.eveningText,brightnessPercent:s.brightness,estimatedMelanopicEDI:s.totalEDI,daylightMelanopicEDI:s.daylight,referenceMetInModel:s.occupied?s.meetsReference:null,reason:s.reason,error:error||undefined}}:null;\nreturn [mqtt,http,report];\n",
+    "outputs": 4,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_debug",
+    "type": "debug",
+    "z": "circadian_all_tab",
+    "name": "debug 1",
+    "x": 1720,
+    "y": 510,
+    "wires": [],
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto"
+  },
+  {
+    "id": "cai_bed",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Calculate evening start",
+    "x": 490,
+    "y": 130,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "func": "const v=String(msg.payload).trim();\nif(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v)){node.error(\"Enter a valid HH:MM time\",msg);return null;}\nconst [h,m]=v.split(\":\").map(Number);const minutes=h*60+m;\nmsg.topic=\"control\";\nmsg.payload={bed:minutes};msg.eveningStartMinutes=(minutes-180+1440)%1440;return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_wake",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Store wake time",
+    "x": 490,
+    "y": 240,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "func": "const v=String(msg.payload).trim();\nif(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v)){node.error(\"Enter a valid HH:MM time\",msg);return null;}\nconst [h,m]=v.split(\":\").map(Number);const minutes=h*60+m;\nmsg.topic=\"control\";\nmsg.payload={wake:minutes};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_testtime",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Read selected test time",
+    "x": 490,
+    "y": 400,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "func": "const v=String(msg.payload).trim();\nif(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v)){node.error(\"Enter a valid HH:MM time\",msg);return null;}\nconst [h,m]=v.split(\":\").map(Number);const minutes=h*60+m;\nmsg.topic=\"control\";\nmsg.payload={minute:minutes,clockMode:\"paused\"};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_bed_input",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Bedtime: 23:00",
+    "x": 180,
+    "y": 130,
+    "wires": [
+      [
+        "cai_bed"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "23:00",
+    "payloadType": "str",
+    "topic": "",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_wake_input",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Wake time: 07:00",
+    "x": 180,
+    "y": 240,
+    "wires": [
+      [
+        "cai_wake"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "07:00",
+    "payloadType": "str",
+    "topic": "",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_time0",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Test time: 21:00",
+    "x": 180,
+    "y": 350,
+    "wires": [
+      [
+        "cai_testtime"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "21:00",
+    "payloadType": "str",
+    "topic": "",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_time1",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Test time: 12:00",
+    "x": 180,
+    "y": 430,
+    "wires": [
+      [
+        "cai_testtime"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "12:00",
+    "payloadType": "str",
+    "topic": "",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_time2",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Test time: 02:00",
+    "x": 180,
+    "y": 510,
+    "wires": [
+      [
+        "cai_testtime"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "02:00",
+    "payloadType": "str",
+    "topic": "",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_daylight",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Store daylight and recalculate",
+    "x": 790,
+    "y": 790,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "func": "const n=Number(msg.payload);if(!Number.isFinite(n)||n<0||n>1000){node.error(\"Use 0 to 1000 melanopic EDI\",msg);return null;}msg.topic=\"control\";msg.payload={daylight:n};return msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_day0",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Daylight: 0",
+    "x": 460,
+    "y": 750,
+    "wires": [
+      [
+        "cai_daylight"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "0",
+    "payloadType": "num",
+    "topic": "",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_day100",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Daylight: 100",
+    "x": 460,
+    "y": 830,
+    "wires": [
+      [
+        "cai_daylight"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "100",
+    "payloadType": "num",
+    "topic": "",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_occupied",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Room occupied",
+    "x": 180,
+    "y": 950,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "{\"occupied\": true}",
+    "payloadType": "json",
+    "topic": "control",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_vacant",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Room vacant",
+    "x": 180,
+    "y": 1020,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "{\"occupied\": false}",
+    "payloadType": "json",
+    "topic": "control",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_motion",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Night movement",
+    "x": 180,
+    "y": 1090,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "{\"motion\": true}",
+    "payloadType": "json",
+    "topic": "control",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_demo",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Run 24 h in 2 min",
+    "x": 180,
+    "y": 1160,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "{\"clockMode\": \"demo\"}",
+    "payloadType": "json",
+    "topic": "control",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_pause",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Pause clock",
+    "x": 180,
+    "y": 1230,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "{\"clockMode\": \"paused\"}",
+    "payloadType": "json",
+    "topic": "control",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_reset",
+    "type": "inject",
+    "z": "circadian_all_tab",
+    "name": "Reset all",
+    "x": 180,
+    "y": 1300,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "payload": "{\"reset\": true}",
+    "payloadType": "json",
+    "topic": "control",
+    "repeat": "",
+    "once": false,
+    "onceDelay": 0.1
+  },
+  {
+    "id": "cai_file_in0",
+    "type": "http in",
+    "z": "circadian_all_tab",
+    "name": "Download sketch.ino",
+    "x": 450,
+    "y": 1450,
+    "wires": [
+      [
+        "cai_file_text0"
+      ]
+    ],
+    "url": "/circadian/files/sketch.ino",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "cai_file_text0",
+    "type": "template",
+    "z": "circadian_all_tab",
+    "name": "Embedded sketch.ino",
+    "x": 790,
+    "y": 1450,
+    "wires": [
+      [
+        "cai_file_out0"
+      ]
+    ],
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "text",
+    "syntax": "plain",
+    "template": "// Remote actuator for Circadian Complete. Uses ArduinoJson 7.\n#include <WiFi.h>\n#include <PubSubClient.h>\n#include <ArduinoJson.h>\n#include <Wire.h>\n#include <LiquidCrystal_I2C.h>\n#include <math.h>\nLiquidCrystal_I2C panel(0x27,20,4);\nfloat lastTemperature=NAN;\nchar previousRows[4][21]={{0}};\nvoid displayLine(uint8_t row,const char* content){\n  char padded[21];\n  snprintf(padded,sizeof(padded),\"%-20.20s\",content);\n  if(strcmp(padded,previousRows[row])==0)return;\n  memcpy(previousRows[row],padded,sizeof(padded));\n  panel.setCursor(0,row);panel.print(padded);\n}\nWiFiClient net;\nPubSubClient mqtt(net);\nconst char* outputTopic=\"circadian/r2-DEMOID/output\";\nconst char* ackTopic=\"circadian/r2-DEMOID/ack\";\nunsigned long lastAttempt=0,lastCommand=0;\nbool active=false;\n// Channels 0, 2 and 4 use independent timers on the classic ESP32.\n#include <esp_arduino_version.h>\nconst int warmPin=25, dayPin=26, curtainPin=18;\n\nvoid attachOutput(int pin,int channel,int frequency,int bits){\n#if ESP_ARDUINO_VERSION_MAJOR >= 3\n  ledcAttachChannel(pin,frequency,bits,channel);\n#else\n  ledcSetup(channel,frequency,bits);\n  ledcAttachPin(pin,channel);\n#endif\n}\nvoid outputDuty(int pin,int channel,int duty){\n#if ESP_ARDUINO_VERSION_MAJOR >= 3\n  ledcWrite(pin,duty);\n#else\n  ledcWrite(channel,duty);\n#endif\n}\nvoid setCurtain(int opening){\n  // 50 Hz servo frame, 0.5–2.5 ms pulse for 0–180 degrees.\n  int pulseUs=map(opening,0,100,500,2500);\n  outputDuty(curtainPin,4,(pulseUs*65535L+10000)/20000);\n}\nvoid receive(char* topic,byte* payload,unsigned int length){\n JsonDocument d;if(deserializeJson(d,payload,length))return;\n if(!d[\"seq\"].is<unsigned long>()||!d[\"warm\"].is<int>()||!d[\"cool\"].is<int>())return;\n const int warm=constrain(d[\"warm\"].as<int>(),0,255),cool=constrain(d[\"cool\"].as<int>(),0,255);\n outputDuty(warmPin,0,warm);outputDuty(dayPin,2,cool);\n int opening=constrain(d[\"curtainOpening\"] | 0,0,100);\n setCurtain(opening);\n digitalWrite(32,(d[\"heating\"] | false)?HIGH:LOW);\n digitalWrite(33,(d[\"cooling\"] | false)?HIGH:LOW);\n char line[48];\n const char* clockText=d[\"clock\"] | \"--:--\";\n const char* phaseText=d[\"phase\"] | \"Room\";\n const char* hvacText=d[\"hvac\"] | \"waiting\";\n snprintf(line,sizeof(line),\"%s  %s\",clockText,phaseText);displayLine(0,line);\n snprintf(line,sizeof(line),\"Lamp %d%%  Blind %d%%\",(int)roundf(d[\"brightness\"] | 0.0f),opening);displayLine(1,line);\n char reading[8]=\"--\";if(isfinite(lastTemperature))snprintf(reading,sizeof(reading),\"%.1f\",lastTemperature);\n snprintf(line,sizeof(line),\"Room %sC Set %.1fC\",reading,d[\"setpoint\"] | 24.0f);displayLine(2,line);\n snprintf(line,sizeof(line),\"Climate: %s\",hvacText);displayLine(3,line);\n lastCommand=millis();active=true;\n JsonDocument ack;ack[\"seq\"]=d[\"seq\"];ack[\"warm\"]=warm;ack[\"cool\"]=cool;ack[\"curtainOpening\"]=opening;\n char out[160];serializeJson(ack,out,sizeof(out));mqtt.publish(ackTopic,out,false);\n Serial.printf(\"Sequence %lu | Warm PWM %d | Day PWM %d\\n\",d[\"seq\"].as<unsigned long>(),warm,cool);\n}\nvoid publishSensors(){\n  static unsigned long lastSample=0;\n  const unsigned long now=millis();\n  if(!active || !mqtt.connected() || now-lastCommand>6000 || now-lastSample<1000)return;\n  lastSample=now;\n  JsonDocument sample;\n  const int raw=analogRead(34);\n  if(raw>0 && raw<4095){\n    const float temperature=1.0/(log(raw/(4095.0-raw))/3950.0+1.0/298.15)-273.15;\n    lastTemperature=round(temperature*10)/10;\n    sample[\"temperature\"]=lastTemperature;\n  }\n  else lastTemperature=NAN;\n  const int lightRaw=analogRead(35);\n  const float fraction=constrain(lightRaw,1,4094)/4095.0f;\n  const float resistance=10000.0f*fraction/(1.0f-fraction);\n  const float daylightLux=10.0f*powf(50000.0f/resistance,1.0f/0.7f);\n  sample[\"daylightLux\"]=roundf(constrain(daylightLux,0.0f,100000.0f));\n  digitalWrite(23,LOW);delayMicroseconds(2);\n  digitalWrite(23,HIGH);delayMicroseconds(10);digitalWrite(23,LOW);\n  const unsigned long echo=pulseIn(4,HIGH,30000);\n  if(echo)sample[\"distance\"]=round(echo/58.0);\n  char packet[140];serializeJson(sample,packet,sizeof(packet));\n  mqtt.publish(\"circadian/r2-DEMOID/sensors\",packet,false);\n}\nvoid setup(){\n Wire.begin(21,22);\n panel.init();panel.backlight();\n displayLine(0,\"CIRCADIAN HOME  R2\");\n displayLine(1,\"Connecting to WiFi\");\n displayLine(2,\"\");displayLine(3,\"\");\n pinMode(32,OUTPUT);pinMode(33,OUTPUT);digitalWrite(32,LOW);digitalWrite(33,LOW);\n Serial.begin(115200);\n pinMode(23,OUTPUT);pinMode(4,INPUT);analogReadResolution(12);\n attachOutput(warmPin,0,1000,8);attachOutput(dayPin,2,1000,8);\n attachOutput(curtainPin,4,50,16);\n outputDuty(warmPin,0,0);outputDuty(dayPin,2,0);setCurtain(0);\n Serial.println(\"Connecting to Wokwi-GUEST\");WiFi.begin(\"Wokwi-GUEST\",\"\",6);\n mqtt.setServer(\"broker.hivemq.com\",1883);mqtt.setCallback(receive);mqtt.setBufferSize(768);mqtt.setSocketTimeout(2);\n}\nvoid loop(){\n if(WiFi.status()==WL_CONNECTED){\n  if(!mqtt.connected()&&millis()-lastAttempt>=5000){\n   lastAttempt=millis();String id=\"circadian-all-\"+String((uint32_t)ESP.getEfuseMac(),HEX)+\"-\"+String(random(0xffff),HEX);\n   if(mqtt.connect(id.c_str())){mqtt.subscribe(outputTopic);displayLine(1,\"Waiting for room\");Serial.println(\"MQTT connected. Enable MQTT output in dashboard.\");}\n   else Serial.printf(\"MQTT retry, status %d\\n\",mqtt.state());\n  }\n  mqtt.loop();\n }\n if(active&&millis()-lastCommand>6000){outputDuty(warmPin,0,0);outputDuty(dayPin,2,0);active=false;digitalWrite(32,LOW);digitalWrite(33,LOW);displayLine(0,\"R2  Link paused\");displayLine(1,\"Lamp / climate off\");displayLine(2,\"\");displayLine(3,\"\");Serial.println(\"Command timeout: indicator LEDs off\");}\n publishSensors();\n delay(10);\n}\n",
+    "output": "str"
+  },
+  {
+    "id": "cai_file_out0",
+    "type": "http response",
+    "z": "circadian_all_tab",
+    "name": "File download",
+    "x": 1110,
+    "y": 1450,
+    "wires": [],
+    "statusCode": "",
+    "headers": {
+      "Cache-Control": "no-store"
+    }
+  },
+  {
+    "id": "cai_file_in1",
+    "type": "http in",
+    "z": "circadian_all_tab",
+    "name": "Download diagram.json",
+    "x": 450,
+    "y": 1530,
+    "wires": [
+      [
+        "cai_file_text1"
+      ]
+    ],
+    "url": "/circadian/files/diagram.json",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "cai_file_text1",
+    "type": "template",
+    "z": "circadian_all_tab",
+    "name": "Embedded diagram.json",
+    "x": 790,
+    "y": 1530,
+    "wires": [
+      [
+        "cai_file_out1"
+      ]
+    ],
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "text",
+    "syntax": "plain",
+    "template": "{\n  \"version\": 1,\n  \"author\": \"Circadian Home \\u00b7 R2\",\n  \"editor\": \"wokwi\",\n  \"parts\": [\n    {\n      \"type\": \"wokwi-lcd2004\",\n      \"id\": \"lcd\",\n      \"top\": -285,\n      \"left\": -80,\n      \"attrs\": {\n        \"pins\": \"i2c\",\n        \"background\": \"green\",\n        \"color\": \"black\"\n      }\n    },\n    {\n      \"type\": \"wokwi-esp32-devkit-v1\",\n      \"id\": \"esp\",\n      \"top\": 80,\n      \"left\": 70,\n      \"attrs\": {}\n    },\n    {\n      \"type\": \"wokwi-photoresistor-sensor\",\n      \"id\": \"window\",\n      \"top\": 0,\n      \"left\": -245,\n      \"attrs\": {\n        \"lux\": \"125\",\n        \"rl10\": \"50\",\n        \"gamma\": \"0.7\"\n      }\n    },\n    {\n      \"type\": \"wokwi-ntc-temperature-sensor\",\n      \"id\": \"temperature\",\n      \"top\": 130,\n      \"left\": -245,\n      \"attrs\": {\n        \"temperature\": \"24\",\n        \"beta\": \"3950\"\n      }\n    },\n    {\n      \"type\": \"wokwi-hc-sr04\",\n      \"id\": \"bedside\",\n      \"top\": 270,\n      \"left\": -280,\n      \"attrs\": {\n        \"distance\": \"200\"\n      }\n    },\n    {\n      \"type\": \"wokwi-servo\",\n      \"id\": \"curtain\",\n      \"top\": -10,\n      \"left\": 320,\n      \"attrs\": {\n        \"horn\": \"single\",\n        \"hornColor\": \"#e0b769\"\n      }\n    },\n    {\n      \"type\": \"wokwi-led\",\n      \"id\": \"warm\",\n      \"top\": 155,\n      \"left\": 330,\n      \"attrs\": {\n        \"color\": \"orange\",\n        \"label\": \"Warm lamp\"\n      }\n    },\n    {\n      \"type\": \"wokwi-resistor\",\n      \"id\": \"warmR\",\n      \"top\": 225,\n      \"left\": 295,\n      \"attrs\": {\n        \"value\": \"220\"\n      }\n    },\n    {\n      \"type\": \"wokwi-led\",\n      \"id\": \"day\",\n      \"top\": 155,\n      \"left\": 465,\n      \"attrs\": {\n        \"color\": \"white\",\n        \"label\": \"Day lamp\"\n      }\n    },\n    {\n      \"type\": \"wokwi-resistor\",\n      \"id\": \"dayR\",\n      \"top\": 225,\n      \"left\": 430,\n      \"attrs\": {\n        \"value\": \"220\"\n      }\n    },\n    {\n      \"type\": \"wokwi-led\",\n      \"id\": \"heat\",\n      \"top\": 315,\n      \"left\": 330,\n      \"attrs\": {\n        \"color\": \"red\",\n        \"label\": \"Heating\"\n      }\n    },\n    {\n      \"type\": \"wokwi-resistor\",\n      \"id\": \"heatR\",\n      \"top\": 385,\n      \"left\": 295,\n      \"attrs\": {\n        \"value\": \"220\"\n      }\n    },\n    {\n      \"type\": \"wokwi-led\",\n      \"id\": \"cool\",\n      \"top\": 315,\n      \"left\": 465,\n      \"attrs\": {\n        \"color\": \"blue\",\n        \"label\": \"Cooling\"\n      }\n    },\n    {\n      \"type\": \"wokwi-resistor\",\n      \"id\": \"coolR\",\n      \"top\": 385,\n      \"left\": 430,\n      \"attrs\": {\n        \"value\": \"220\"\n      }\n    },\n    {\n      \"type\": \"wokwi-text\",\n      \"id\": \"read\",\n      \"top\": -50,\n      \"left\": -245,\n      \"attrs\": {\n        \"text\": \"ROOM SENSORS\",\n        \"fontSize\": \"12\",\n        \"color\": \"#748579\"\n      }\n    },\n    {\n      \"type\": \"wokwi-text\",\n      \"id\": \"act\",\n      \"top\": 85,\n      \"left\": 325,\n      \"attrs\": {\n        \"text\": \"LIGHT AND CLIMATE\",\n        \"fontSize\": \"12\",\n        \"color\": \"#748579\"\n      }\n    }\n  ],\n  \"connections\": [\n    [\n      \"esp:D25\",\n      \"warmR:1\",\n      \"green\",\n      [\n        \"h-12\"\n      ]\n    ],\n    [\n      \"warmR:2\",\n      \"warm:A\",\n      \"orange\",\n      []\n    ],\n    [\n      \"warm:C\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:D26\",\n      \"dayR:1\",\n      \"green\",\n      [\n        \"h-12\"\n      ]\n    ],\n    [\n      \"dayR:2\",\n      \"day:A\",\n      \"white\",\n      []\n    ],\n    [\n      \"day:C\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:D32\",\n      \"heatR:1\",\n      \"green\",\n      [\n        \"h-12\"\n      ]\n    ],\n    [\n      \"heatR:2\",\n      \"heat:A\",\n      \"red\",\n      []\n    ],\n    [\n      \"heat:C\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:D33\",\n      \"coolR:1\",\n      \"green\",\n      [\n        \"h-12\"\n      ]\n    ],\n    [\n      \"coolR:2\",\n      \"cool:A\",\n      \"blue\",\n      []\n    ],\n    [\n      \"cool:C\",\n      \"esp:GND.1\",\n      \"black\",\n      []\n    ],\n    [\n      \"window:VCC\",\n      \"esp:3V3\",\n      \"red\",\n      []\n    ],\n    [\n      \"window:GND\",\n      \"esp:GND.2\",\n      \"black\",\n      []\n    ],\n    [\n      \"window:AO\",\n      \"esp:D35\",\n      \"green\",\n      []\n    ],\n    [\n      \"temperature:VCC\",\n      \"esp:3V3\",\n      \"red\",\n      []\n    ],\n    [\n      \"temperature:GND\",\n      \"esp:GND.2\",\n      \"black\",\n      []\n    ],\n    [\n      \"temperature:OUT\",\n      \"esp:D34\",\n      \"green\",\n      []\n    ],\n    [\n      \"esp:D18\",\n      \"curtain:PWM\",\n      \"orange\",\n      []\n    ],\n    [\n      \"esp:VIN\",\n      \"curtain:V+\",\n      \"red\",\n      []\n    ],\n    [\n      \"esp:GND.1\",\n      \"curtain:GND\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:VIN\",\n      \"bedside:VCC\",\n      \"red\",\n      []\n    ],\n    [\n      \"esp:GND.2\",\n      \"bedside:GND\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:D23\",\n      \"bedside:TRIG\",\n      \"blue\",\n      []\n    ],\n    [\n      \"esp:D4\",\n      \"bedside:ECHO\",\n      \"purple\",\n      []\n    ],\n    [\n      \"esp:VIN\",\n      \"lcd:VCC\",\n      \"red\",\n      []\n    ],\n    [\n      \"esp:GND.1\",\n      \"lcd:GND\",\n      \"black\",\n      []\n    ],\n    [\n      \"esp:D21\",\n      \"lcd:SDA\",\n      \"green\",\n      []\n    ],\n    [\n      \"esp:D22\",\n      \"lcd:SCL\",\n      \"blue\",\n      []\n    ],\n    [\n      \"esp:TX0\",\n      \"$serialMonitor:RX\",\n      \"\",\n      []\n    ],\n    [\n      \"esp:RX0\",\n      \"$serialMonitor:TX\",\n      \"\",\n      []\n    ]\n  ],\n  \"dependencies\": {}\n}\n",
+    "output": "str"
+  },
+  {
+    "id": "cai_file_out1",
+    "type": "http response",
+    "z": "circadian_all_tab",
+    "name": "File download",
+    "x": 1110,
+    "y": 1530,
+    "wires": [],
+    "statusCode": "",
+    "headers": {
+      "Cache-Control": "no-store"
+    }
+  },
+  {
+    "id": "cai_file_in2",
+    "type": "http in",
+    "z": "circadian_all_tab",
+    "name": "Download libraries.txt",
+    "x": 450,
+    "y": 1610,
+    "wires": [
+      [
+        "cai_file_text2"
+      ]
+    ],
+    "url": "/circadian/files/libraries.txt",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "cai_file_text2",
+    "type": "template",
+    "z": "circadian_all_tab",
+    "name": "Embedded libraries.txt",
+    "x": 790,
+    "y": 1610,
+    "wires": [
+      [
+        "cai_file_out2"
+      ]
+    ],
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "text",
+    "syntax": "plain",
+    "template": "ArduinoJson@7.4.2\nPubSubClient@2.8.0\nLiquidCrystal I2C@1.1.2\n",
+    "output": "str"
+  },
+  {
+    "id": "cai_file_out2",
+    "type": "http response",
+    "z": "circadian_all_tab",
+    "name": "File download",
+    "x": 1110,
+    "y": 1610,
+    "wires": [],
+    "statusCode": "",
+    "headers": {
+      "Cache-Control": "no-store"
+    }
+  },
+  {
+    "id": "cai_label50",
+    "type": "comment",
+    "z": "circadian_all_tab",
+    "name": "1. Schedule and time inputs",
+    "x": 790,
+    "y": 50,
+    "wires": [],
+    "info": ""
+  },
+  {
+    "id": "cai_label560",
+    "type": "comment",
+    "z": "circadian_all_tab",
+    "name": "2. Shared lighting and climate controller",
+    "x": 790,
+    "y": 560,
+    "wires": [],
+    "info": ""
+  },
+  {
+    "id": "cai_label900",
+    "type": "comment",
+    "z": "circadian_all_tab",
+    "name": "3. Dashboard and device controls",
+    "x": 790,
+    "y": 900,
+    "wires": [],
+    "info": ""
+  },
+  {
+    "id": "cai_label1380",
+    "type": "comment",
+    "z": "circadian_all_tab",
+    "name": "4. Embedded ESP32 firmware and wiring",
+    "x": 790,
+    "y": 1380,
+    "wires": [],
+    "info": ""
+  },
+  {
+    "id": "cai_lab_in",
+    "type": "http in",
+    "z": "circadian_all_tab",
+    "name": "GET day experiment",
+    "x": 450,
+    "y": 1720,
+    "wires": [
+      [
+        "cai_lab_step"
+      ]
+    ],
+    "url": "/circadian/experiment",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": ""
+  },
+  {
+    "id": "cai_lab_step",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Sample daylight and occupancy",
+    "x": 490,
+    "y": 1720,
+    "wires": [
+      [
+        "cai_phase"
+      ],
+      [
+        "cai_controlresponse"
+      ]
+    ],
+    "func": "// Each request owns its own 24-hour run. Never write the live flow context.\nif (!msg.experiment) {\n    const query = msg.req.query;\n    const peaks = {overcast: 80, clear: 300};\n    if (!Object.hasOwn(peaks, query.sky) || !['home', 'away'].includes(query.use)) {\n        msg.statusCode = 400;\n        msg.payload = {error: 'Choose a sky and occupancy pattern.'};\n        return [null, msg];\n    }\n    const live = flow.get('circadianAll');\n    if (!live) {\n        msg.statusCode = 503;\n        msg.payload = {error: 'Controller is starting.'};\n        return [null, msg];\n    }\n    msg.experiment = {wake: live.wake, bed: live.bed, peak: peaks[query.sky],\n        use: query.use, rows: [], energyWh: 0, fixedWh: 0};\n}\nconst run = msg.experiment;\nconst minute = run.rows.length * 15;\n// Assumed daylight follows a half sine from 06:00 to 18:00.\nconst daylight = minute >= 360 && minute <= 1080\n    ? Math.round(run.peak * Math.sin(Math.PI * (minute - 360) / 720)) : 0;\nconst occupied = run.use === 'home' || minute < 540 || minute >= 1020;\nmsg._state = {wake: run.wake, bed: run.bed, minute, daylight, occupied,\n    manual: false, navUntil: 0};\nmsg._now = Date.now();\nreturn [msg, null];",
+    "outputs": 2,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": []
+  },
+  {
+    "id": "cai_sensor_in",
+    "type": "mqtt in",
+    "z": "circadian_all_tab",
+    "name": "Wokwi room sensors",
+    "x": 220,
+    "y": 1910,
+    "wires": [
+      [
+        "cai_sensor_sample"
+      ]
+    ],
+    "topic": "circadian/r2-DEMOID/sensors",
+    "qos": "0",
+    "datatype": "utf8",
+    "broker": "cai_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0
+  },
+  {
+    "id": "cai_sensor_sample",
+    "type": "function",
+    "z": "circadian_all_tab",
+    "name": "Read temperature and bedside range",
+    "x": 510,
+    "y": 1910,
+    "wires": [
+      [
+        "cai_controller"
+      ]
+    ],
+    "outputs": 1,
+    "noerr": 0,
+    "func": "const room = flow.get('circadianAll');\nif (!room?.mqttEnabled || msg.retain) return null;\nlet data;\ntry { data = JSON.parse(msg.payload); } catch { return null; }\nif (!data || typeof data !== 'object') return null;\nconst temperature = Number.isFinite(data.temperature) && data.temperature >= -55 && data.temperature <= 125 ? data.temperature : null;\nconst distance = Number.isFinite(data.distance) && data.distance >= 2 && data.distance <= 400 ? data.distance : null;\nconst daylightLux=Number.isFinite(data.daylightLux)&&data.daylightLux>=0&&data.daylightLux<=100000?data.daylightLux:null;\nconst now = Date.now();\nconst old = flow.get('roomSensors');\nconst wasNear = old?.near === true && now-old.at < 6000;\nconst near = distance === null ? wasNear : distance < 75 || (wasNear && distance < 90);\nflow.set('roomSensors',{temperature,distance,daylightLux,near,at:now});\nif (distance!==null && near && !wasNear && room.occupied && room.phase==='Sleep'){\n  msg.topic='control';msg.payload={motion:true};return msg;\n}\nreturn null;"
+  }
+]
