@@ -1,0 +1,360 @@
+{
+  "version": 1,
+  "author": "Circadian Home \u00b7 R2",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-lcd2004",
+      "id": "lcd",
+      "top": -285,
+      "left": -80,
+      "attrs": {
+        "pins": "i2c",
+        "background": "green",
+        "color": "black"
+      }
+    },
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 80,
+      "left": 70,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "window",
+      "top": 0,
+      "left": -245,
+      "attrs": {
+        "lux": "125",
+        "rl10": "50",
+        "gamma": "0.7"
+      }
+    },
+    {
+      "type": "wokwi-ntc-temperature-sensor",
+      "id": "temperature",
+      "top": 130,
+      "left": -245,
+      "attrs": {
+        "temperature": "24",
+        "beta": "3950"
+      }
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "bedside",
+      "top": 270,
+      "left": -280,
+      "attrs": {
+        "distance": "200"
+      }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "curtain",
+      "top": -10,
+      "left": 320,
+      "attrs": {
+        "horn": "single",
+        "hornColor": "#e0b769"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "warm",
+      "top": 155,
+      "left": 330,
+      "attrs": {
+        "color": "orange",
+        "label": "Warm lamp"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "warmR",
+      "top": 225,
+      "left": 295,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "day",
+      "top": 155,
+      "left": 465,
+      "attrs": {
+        "color": "white",
+        "label": "Day lamp"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "dayR",
+      "top": 225,
+      "left": 430,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "heat",
+      "top": 315,
+      "left": 330,
+      "attrs": {
+        "color": "red",
+        "label": "Heating"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "heatR",
+      "top": 385,
+      "left": 295,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "cool",
+      "top": 315,
+      "left": 465,
+      "attrs": {
+        "color": "blue",
+        "label": "Cooling"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "coolR",
+      "top": 385,
+      "left": 430,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "read",
+      "top": -50,
+      "left": -245,
+      "attrs": {
+        "text": "ROOM SENSORS",
+        "fontSize": "12",
+        "color": "#748579"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "act",
+      "top": 85,
+      "left": 325,
+      "attrs": {
+        "text": "LIGHT AND CLIMATE",
+        "fontSize": "12",
+        "color": "#748579"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:D25",
+      "warmR:1",
+      "green",
+      [
+        "h-12"
+      ]
+    ],
+    [
+      "warmR:2",
+      "warm:A",
+      "orange",
+      []
+    ],
+    [
+      "warm:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D26",
+      "dayR:1",
+      "green",
+      [
+        "h-12"
+      ]
+    ],
+    [
+      "dayR:2",
+      "day:A",
+      "white",
+      []
+    ],
+    [
+      "day:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D32",
+      "heatR:1",
+      "green",
+      [
+        "h-12"
+      ]
+    ],
+    [
+      "heatR:2",
+      "heat:A",
+      "red",
+      []
+    ],
+    [
+      "heat:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D33",
+      "coolR:1",
+      "green",
+      [
+        "h-12"
+      ]
+    ],
+    [
+      "coolR:2",
+      "cool:A",
+      "blue",
+      []
+    ],
+    [
+      "cool:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "window:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "window:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "window:AO",
+      "esp:D35",
+      "green",
+      []
+    ],
+    [
+      "temperature:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "temperature:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "temperature:OUT",
+      "esp:D34",
+      "green",
+      []
+    ],
+    [
+      "esp:D18",
+      "curtain:PWM",
+      "orange",
+      []
+    ],
+    [
+      "esp:VIN",
+      "curtain:V+",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "curtain:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:VIN",
+      "bedside:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "bedside:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D23",
+      "bedside:TRIG",
+      "blue",
+      []
+    ],
+    [
+      "esp:D4",
+      "bedside:ECHO",
+      "purple",
+      []
+    ],
+    [
+      "esp:VIN",
+      "lcd:VCC",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.1",
+      "lcd:GND",
+      "black",
+      []
+    ],
+    [
+      "esp:D21",
+      "lcd:SDA",
+      "green",
+      []
+    ],
+    [
+      "esp:D22",
+      "lcd:SCL",
+      "blue",
+      []
+    ],
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
