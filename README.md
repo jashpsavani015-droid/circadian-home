@@ -2,7 +2,7 @@
 
 Explore a day in three simulated rooms. Move the clock, change the sky, adjust a sleep schedule and see how each choice changes the lamp, curtains and estimated electricity cost. The simulator works offline and uses no external libraries.
 
-**[Open the browser simulator](https://jashpsavani015-droid.github.io/circadian-home-r2/)** · [Download the project](https://github.com/jashpsavani015-droid/circadian-home-r2/archive/refs/heads/main.zip)
+**[Open the browser simulator](https://jashpsavani015-droid.github.io/circadian-home/)** · [Download the project](https://github.com/jashpsavani015-droid/circadian-home/archive/refs/heads/main.zip)
 
 For offline use, extract the ZIP and open [index.html](index.html) in your browser. No installation, ESP32 or network connection is required. Room settings and the electricity rate are stored locally when browser storage is available.
 
