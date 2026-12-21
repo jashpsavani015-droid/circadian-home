@@ -18,9 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Replay Node-RED controller
-        run: node test.js
-      - name: Test browser model
-        run: node test-r3.js
-      - name: Compare both controllers over four full days
-        run: node test-parity.js
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Check embedded library, controllers, settings and package parity
+        run: npm test
