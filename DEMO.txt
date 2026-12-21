@@ -1,0 +1,28 @@
+TWO-MINUTE DEMO (default wake 07:00, bedtime 23:00)
+• Daylight: daytime scene; person at desk. Wind down: warm lamp; Good night:
+  person in bed, lamp off. Away: empty room, artificial light and HVAC off.
+• Curtains: Auto + Room clock follows the sleep schedule and assumed daylight
+  from 06:00–18:00. Try 06:45 then 07:00 using Schedule & clock / Test time.
+• Window sensor: choose Auto + Window sensor, select Daytime first. In Wokwi,
+  change the LDR lux: at 125 lx the model estimates 100 mEDI with curtains open.
+  Changing the lux moves the curtain servo and adjusts the day lamp.
+• Thermostat: keep Occupied and thermostat Auto on. With a target of 24°C, set
+  the Wokwi temperature sensor to 22°C: red HEATING indicator. 24°C stops it.
+  28°C: blue COOLING indicator. Both outputs stop on missing data or vacancy.
+  Heating/cooling LEDs indicate commands; vary the simulated sensor to show
+  warming or cooling. Starting band is ±0.5°C.
+• Night movement: choose Good night, move the ultrasonic distance from 200 cm
+  to 50 cm. The person stands and a dim warm light comes on for 30 real seconds.
+  Return to at least 90 cm before repeating. No sensor is needed for the local
+  dashboard's Activate button.
+• Tap the illustrated curtain for manual opening, the desk chair to change
+  occupancy, or the ceiling lamp for a manual brightness change. Auto restores
+  scheduled control. The clock screen and the window sensor are separate sources.
+• Sensors & history: view recent readings and export CSV. Daylight study previews
+  96 samples. Apply one sample to the room to send its output to Wokwi.
+
+MODEL
+Exposure and power are simulated. Available daylight from the LDR is modelled
+as 0.8 x its photopic lux (capped at 1000 mEDI); this conversion is an assumption.
+The schedule is an input, not a measurement of a person's circadian phase.
+“Clear history” affects the live history. Room settings reset when Node-RED exits.

@@ -1,0 +1,79 @@
+# Circadian Home R2
+
+A simulated smart room that adjusts its lamps and curtains to daylight, switches heating and cooling indicators with hysteresis, and lights a bedside path for 30 seconds after movement.
+
+**Project team** · Jehan Varachhawala, Arya Ghosalkar and Jash Savani  
+**Supervisor** · Dr. Dattatray Sawant · Smart System Communications · Mechatronics Engineering
+
+## Try a daylight experiment
+
+At noon with the window sensor enabled, raise the simulated window reading from 1 to 125 lx. The controller drops the day lamp from **62.3% to 37.5%**. At 500 lx it also moves the curtain to 62% open. All three cases yield the same estimated 250 lx melanopic equivalent daylight illuminance (mEDI).
+
+| Window reading | Curtain open | Day lamp | Modelled daylight mEDI |
+| ---: | ---: | ---: | ---: |
+| 1 lx | 100% | 62.3% | 0.8 lx |
+| 125 lx | 100% | 37.5% | 100 lx |
+| 500 lx | 62% | 0.5% | 248 lx |
+
+The model multiplies sensed lux by 0.8, caps the result at 1,000 and scales it by curtain opening. The lamp supplies the remaining target, up to 400 lx mEDI at full daytime output. These assumed conversions illustrate control logic. They do not establish physiological effects or measured exposure.
+
+## Run locally
+
+Use Node.js 22 or another compatible modern Node.js release. From the extracted repository root, run the checks first. They require no npm packages.
+
+```sh
+node test.js
+node setup.js
+```
+
+Install Node-RED with `npm install -g node-red` if needed. On Windows open **demo/Start_Room.cmd**. On macOS or Linux run the following from the project root.
+
+```sh
+cd demo
+node-red --settings "$PWD/settings.js" --userDir "$PWD/.runtime-R2" --port 1890 "$PWD/flows.json"
+```
+
+Open [the room](http://127.0.0.1:1890/circadian) and try the clock at 07:00, 12:00, 20:00 and 23:00. Select Good night and activate navigation to see the dim warm lamp. See [the demo guide](DEMO.txt) for more scenarios. Stop the server with Ctrl+C. The default setup disables MQTT input and output.
+
+## Connect the Wokwi ESP32
+
+1. From the repository root run `node setup.js --mqtt` **instead of** the local setup. If switching modes, stop Node-RED and move the existing demo folder aside first. Each new demo uses a different topic prefix.
+2. Start Node-RED as above. Create an ESP32 Arduino project in Wokwi and copy **demo/Wokwi** files into it. The generated Copy_Files.html helper contains the sketch and circuit. Use libraries.txt for ArduinoJson, PubSubClient and LiquidCrystal I2C.
+3. Start simulation. When the LCD says “Waiting for room”, enable **Simulated ESP32** in the dashboard. Choose Daytime and Auto + Window sensor. Adjust the LDR and compare with the table.
+4. At a 24 °C setpoint, try 22, 23.8, 24 and 28 °C. Expect heating, heating, idle and cooling. In Sleep, move from 200 cm to 50 cm to trigger navigation. Return to at least 90 cm to rearm.
+
+The optional demo uses the public, unencrypted broker broker.hivemq.com on port 1883. Topic separation avoids accidental overlap but provides no access control. Use synthetic data only and keep physical actuators disconnected. The broker may connect as soon as the MQTT-enabled flow starts.
+
+## Signal path
+
+The ESP32 publishes temperature, distance and daylight on the **sensors** topic. Node-RED selects the phase, computes the curtain and lamp settings and sends **output**. The ESP32 drives the simulated outputs and replies on **ack**. Sensor data expires after six seconds. A command timeout switches off lamp and climate LEDs on the ESP32.
+
+| Simulated component | ESP32 GPIO |
+| --- | --- |
+| LDR / NTC | 35 / 34 |
+| Ultrasonic trigger / echo | 23 / 4 |
+| Curtain servo | 18 |
+| Warm / daylight LEDs | 25 / 26 |
+| Heating / cooling LEDs | 32 / 33 |
+| LCD SDA / SCL | 21 / 22 |
+
+## Reproduce the energy study
+
+The [test harness](test.js) executes the project's actual Node-RED function bodies with an in-memory context and a controlled clock. It checks five scheduled times, three light levels, thermostat transitions, stale readings, navigation expiry, vacancy and four daily profiles. It does not start Node-RED or compile the firmware.
+
+| Sky | Occupancy | Adaptive lamp | Fixed lamp |
+| --- | --- | ---: | ---: |
+| Clear | Home | 36.9 Wh | 192 Wh |
+| Overcast | Home | 82.3 Wh | 192 Wh |
+| Clear | Away 09–17 | 30.5 Wh | 96 Wh |
+| Overcast | Away 09–17 | 37.7 Wh | 96 Wh |
+
+Each day has 96 quarter-hour samples. The fixed baseline draws 12 W throughout occupied waking hours (07:00–23:00 by default). Adaptive power scales linearly with brightness. The study excludes HVAC, control electronics and servo energy. All figures are simulations.
+
+## Development
+
+Edit [the flow template](templates/flows.json) and [firmware](templates/Wokwi/sketch.ino) in templates. Keep the DEMOID placeholder consistent across MQTT topics and refresh the embedded copies in Copy_Files.html if editing the sketch or diagram. Generated demo files are ignored by Git. Rerun tests and generate a fresh demo after changes.
+
+## License
+
+[MIT License](LICENSE)

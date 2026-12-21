@@ -1,0 +1,6 @@
+demo/
+.runtime-R2/
+node_modules/
+.env
+*_cred.json
+*.log
