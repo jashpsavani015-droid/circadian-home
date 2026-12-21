@@ -1,4 +1,35 @@
-# Circadian Home R2
+# Circadian Home R3
+
+Explore a day in three simulated rooms. Move the clock, change the sky, adjust a sleep schedule and see how each choice changes the lamp, curtains and estimated electricity cost. The simulator works offline and uses no external libraries.
+
+**[Open the browser simulator](https://jashpsavani015-droid.github.io/circadian-home-r2/)** · [Download the project](https://github.com/jashpsavani015-droid/circadian-home-r2/archive/refs/heads/main.zip)
+
+For offline use, extract the ZIP and open [index.html](index.html) in your browser. No installation, ESP32 or network connection is required. Room settings and the electricity rate are stored locally when browser storage is available.
+
+## Try these experiments
+
+1. **Compare curtain strategies.** In the living room, choose Clear sky. At noon, automatic curtains open to 83%. The lamp supplies the small shortfall. Choose Always open to reproduce the R2 daylight study. For the default 07:00–23:00 schedule, daily lamp use changes from 37.1 Wh to 36.9 Wh.
+2. **Explore a sleep schedule.** Select Bedroom and open Schedule. Set a bedtime, move the clock past it and activate Night light. It runs at 2% for 30 real seconds. The thermostat uses a half-degree start band and stops at the setpoint.
+3. **Estimate a bill.** Set the flat rate in ₹/kWh. Switch from Selected room to All rooms, toggle occupancy and export the 96 quarter-hour samples. At ₹8/kWh, a 12 W lamp at full output for 16 hours each day costs ₹46.08 across 30 days.
+
+The graph recalculates a representative day from current settings. Occupancy stays constant for the forecast. Daily energy equals the sum of quarter-hour power samples multiplied by 0.25 h. Costs include the simulated lamps only. The 30-second light is excluded from the forecast. The default ₹8 rate is editable and illustrative.
+
+## Development
+
+R3 is a standalone browser implementation of the R2 lighting rules. It sends no MQTT commands. The R2 Node-RED and Wokwi setup remains available below.
+
+Run both checks with a modern Node.js installation from the repository root.
+
+```sh
+node test-r3.js
+node test.js
+```
+
+[The R3 checks](test-r3.js) exercise the model embedded in index.html, including midnight schedules, temperature hysteresis, vacancy, the original four study cases and combined room totals. When reporting a discrepancy, include your browser, room, time, curtain mode and steps to reproduce it. For changes to the lighting rules, add a regression case and document any difference from R2.
+
+---
+
+## Circadian Home R2
 
 A simulated smart room that adjusts its lamps and curtains to daylight, switches heating and cooling indicators with hysteresis, and lights a bedside path for 30 seconds after movement.
 

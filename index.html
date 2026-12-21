@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Circadian Home R3 · Lighting simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#203b34;font:15px/1.45 system-ui,sans-serif;--green:#22604d;--line:#dedfd6}main,header{width:min(1190px,94%);margin:auto}header,.row,nav,.spread,label{display:flex;align-items:center;gap:12px}header,.spread,label{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid var(--line)}.brand{font-size:21px;letter-spacing:-.8px;font-weight:700}.badge,small,.muted,p{color:#61716b;font-size:13px}.badge{font:600 12px monospace;letter-spacing:1px;background:#dceadd;padding:5px 8px;border-radius:7px}button,select,input{font:inherit;color:inherit;accent-color:var(--green)}button,select,input:not([type=range]){border:1px solid var(--line);background:white;border-radius:10px;padding:9px 13px}button,select,input[type=range]{cursor:pointer}button{font-weight:600;font-size:14px}button:hover{border-color:#438368}button:disabled{opacity:.5;cursor:default}button[aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}nav{gap:4px;flex-wrap:wrap}nav button{background:transparent;border-color:transparent}h1,h2,h3,p{margin:0}h1{font-size:32px;letter-spacing:-1.4px}h2{font-size:19px;letter-spacing:-.5px}h3,.cap{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#62736a;font-weight:700}.heading{margin:25px 0 18px}.layout{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(318px,1fr);gap:18px}article,aside,section,dialog{background:#fff;border:1px solid var(--line);border-radius:21px;overflow:hidden}aside,section,dialog{padding:22px}article{display:flex;flex-direction:column}.scene{position:relative;background:#dfc3a1;flex:1;min-height:330px;overflow:hidden}.scene>svg{position:absolute;width:100%;height:100%}.pill{position:absolute;top:16px;left:16px;background:#fffdf3eb;border-radius:30px;padding:7px 13px;font-size:13px;font-weight:650}#clock{font-size:28px;font-weight:650;letter-spacing:-1px;font-variant-numeric:tabular-nums}.timeline{padding:14px 22px 18px}input[type=range]{width:100%;margin:9px 0;height:16px}#time{appearance:none;height:8px;border-radius:6px;background:linear-gradient(90deg,#334555,#8c8194,#ffa75e,#ffdb85,#ffdb85,#ee9665,#515874,#273750)}.scale{display:flex;justify-content:space-between;font-size:11px;color:#687871}.switch{border-radius:30px;padding:7px 13px}.group{margin-top:17px;border-top:1px solid #e8e9e2;padding-top:16px}label{font-size:14px;font-weight:550}output{font-variant-numeric:tabular-nums;font-weight:650}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px}.stats div{background:#f4f6f0;border-radius:12px;padding:11px 8px}.stats strong{display:block;font-size:19px;letter-spacing:-.5px}.stats small{font-size:12px}.wide{width:100%}section{margin-top:18px}.energy{display:grid;grid-template-columns:1.8fr 1fr;gap:32px;margin-top:14px}.numbers{border-left:1px solid var(--line);padding-left:25px}.numbers strong{font-size:26px;letter-spacing:-1px}#graph{display:block;width:100%;overflow:visible}.fields{display:flex;gap:12px;margin:16px 0;flex-wrap:wrap}.fields label{align-items:start;flex-direction:column;gap:5px}dialog{max-width:min(470px,94%);color:inherit;max-height:90vh;overflow:auto}dialog::backdrop{background:#14241fc0}footer{padding:22px 0 36px;color:#64736d;font-size:12px}a{color:var(--green)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#28745b;margin-right:5px}.dash{background:#d08a48}.note{font-size:12px;color:#667468;margin-top:10px}#rate{width:78px;padding:6px}.compact{padding:6px 9px;font-size:13px}#status{color:#8f3924;font-size:13px}summary{cursor:pointer;font-weight:600}details{margin-top:16px}details p{margin-top:9px}input:focus-visible,button:focus-visible{outline:3px solid #e0983f;outline-offset:2px}
+@media(max-width:850px){.layout,.energy{grid-template-columns:1fr}.heading{align-items:flex-start;flex-direction:column}.scene{min-height:0;aspect-ratio:2}.numbers{border:0;padding:0}.energy{gap:18px}.brand{font-size:17px;gap:6px}header{padding:13px 0}.hide{display:none}aside,section,.timeline{padding:16px}nav button{padding:8px 11px}.row{gap:7px}.pill{top:7px;left:8px;padding:4px 10px;font-size:11px}#clock{font-size:22px}h1{font-size:27px}.wrap{flex-wrap:wrap}.heading{margin:18px 0 12px}button{padding:8px 10px}.stats strong{font-size:17px}}
+</style>
+<header><div class="row brand"><svg width="33" height="33" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#205640"/><circle cx="20" cy="23" r="8" fill="#ffcc7d"/><path d="M6 23H34M20 8v4M9 12l3 3M31 12l-3 3" stroke="white" stroke-width="2"/><path d="M5 24h30v8H5" fill="#205640"/><path d="M11 28h18" stroke="white" stroke-width="2"/></svg>Circadian Home <span class="badge">R3</span></div><div class="row"><span class="muted hide">Interactive simulation</span><button id="settings">Schedule</button><button id="reset" class="hide">Reset</button></div></header>
+<main>
+<div class="spread heading"><h1>Room simulator</h1><nav id="tabs" aria-label="Select room"><button>Living room</button><button>Bedroom</button><button>Study</button></nav></div>
+<div class="layout">
+<article>
+<div class="scene"><svg viewBox="0 0 800 400" preserveAspectRatio="none" role="img" aria-label="Illustrated room with moving curtains, changing sky and dimmable lighting">
+<defs>
+<linearGradient id="wall" x2=".85" y2=".45"><stop stop-color="#ffebc8"/><stop offset="1" stop-color="#dcb894"/></linearGradient>
+<linearGradient id="sky" x2="0" y2="1"><stop id="skyA" stop-color="#92cbd0"/><stop id="skyB" offset="1" stop-color="#ffe5ad"/></linearGradient>
+<linearGradient id="fabric"><stop stop-color="#9c704b"/><stop offset=".5" stop-color="#f1cf9b"/><stop offset="1" stop-color="#b08763"/></linearGradient>
+<pattern id="fold" width="23" height="16" patternUnits="userSpaceOnUse"><rect width="23" height="16" fill="url(#fabric)"/></pattern>
+<radialGradient id="light"><stop stop-color="white" id="glowColor"/><stop offset="1" stop-color="#ffc65a" stop-opacity="0"/></radialGradient>
+<clipPath id="pane"><rect x="64" y="44" width="302" height="219"/></clipPath>
+<pattern id="slats" width="26" height="18" patternUnits="userSpaceOnUse"><path d="M1 0V18" stroke="#73472d" opacity=".3" stroke-width="3"/></pattern>
+</defs>
+<rect width="800" height="400" fill="url(#wall)"/><path fill="#b2754c" d="M0 320h800v80H0z"/><path d="M0 315H800M0 340h800M0 369h800M130 320L0 400M270 320l-70 80M407 320v80M530 320l65 80M670 320l130 80" stroke="#835235" opacity=".45" stroke-width="2"/>
+<rect x="697" width="103" height="320" fill="#b18258"/><rect x="697" width="103" height="320" fill="url(#slats)"/>
+<rect x="56" y="36" width="318" height="235" fill="#77543e"/>
+<g clip-path="url(#pane)"><rect x="64" y="44" width="302" height="219" fill="url(#sky)"/><circle id="sun" cx="200" cy="100" r="25" fill="#fff2b9"/>
+<path d="M40 179Q101 102 178 169T385 126V280H40" fill="#879e95"/><path d="M30 172Q128 208 204 166T412 182V280H30" fill="#51766c"/>
+<g fill="#edd2a3"><path d="M85 212v-38h41v38m128 5v-43h68v43"/><path d="M77 174l28-22 29 22m110 0 44-24 45 24" fill="#b96945"/></g>
+<path d="M0 228Q74 169 182 219T400 187V280H0" fill="#32564b"/>
+<path d="M215 40V265M55 120H370" stroke="#fff3d6" stroke-width="7"/></g>
+<rect x="44" y="263" width="347" height="11" fill="#fff2d8"/><path id="ray" d="M65 274L364 274 625 400H201Z" fill="#ffedac" opacity=".52"/>
+<rect x="26" y="26" width="376" height="6" rx="3" fill="#493b2d"/><rect id="left" x="35" y="30" height="281" width="42" fill="url(#fold)"/><rect id="right" x="350" y="30" height="281" width="40" fill="url(#fold)"/>
+<rect x="458" y="47" width="106" height="129" fill="#825536"/><rect x="464" y="53" width="94" height="117" fill="#fff4da"/><circle cx="513" cy="94" r="27" fill="#d88048"/><path d="M471 140q32-62 80-18v40h-80" fill="#819882"/><path d="M471 152q48-9 80-37v47h-80" fill="#344e42"/>
+<ellipse cx="413" cy="356" rx="289" ry="39" fill="#e5c89e"/><ellipse cx="413" cy="356" rx="268" ry="31" fill="none" stroke="#b18559" stroke-width="2"/>
+<ellipse cx="445" cy="331" rx="248" ry="17" opacity=".18"/>
+<g id="sofa"><path d="M277 292v47m285-47v47" stroke="#563c2b" stroke-width="12"/><rect x="255" y="208" width="335" height="107" rx="25" fill="#285449"/><rect x="268" y="205" width="151" height="78" rx="19" fill="#507f69"/><rect x="422" y="205" width="154" height="78" rx="19" fill="#54856d"/><rect x="256" y="276" width="326" height="31" rx="14" fill="#64957c"/><rect x="234" y="247" width="44" height="78" rx="17" fill="#3d705c"/><rect x="565" y="247" width="44" height="78" rx="17" fill="#396651"/><rect x="291" y="225" width="61" height="55" rx="10" fill="#f4d499" transform="rotate(-12 320 252)"/><rect x="489" y="231" width="65" height="48" rx="9" fill="#ce6840" transform="rotate(11 520 250)"/>
+<path d="M355 340l-12 40m123-40 12 40m-78-40v34" stroke="#664331" stroke-width="8"/><ellipse cx="410" cy="340" rx="91" ry="16" fill="#70462b"/><ellipse cx="410" cy="334" rx="91" ry="16" fill="#bf8050"/><rect x="369" y="324" width="47" height="7" fill="#f1deb7"/><path d="M438 309h22v20h-22" fill="#f8f0de"/></g>
+<g id="bed"><rect x="248" y="185" width="337" height="148" rx="24" fill="#98674a"/><rect x="263" y="212" width="143" height="65" rx="22" fill="#fff3dc"/><rect x="422" y="212" width="143" height="65" rx="22" fill="#fff3dc"/><path d="M249 253H584L634 313V348H190V313Z" fill="#699287"/><rect x="190" y="309" width="444" height="53" rx="8" fill="#41695e"/><path d="M225 278H605L620 299H204Z" fill="#e6b261"/></g>
+<g id="desk"><path d="M270 247V348M557 247V348" stroke="#4e3b2c" stroke-width="17"/><rect x="244" y="234" width="340" height="19" rx="4" fill="#875738"/><rect x="329" y="149" width="123" height="74" rx="5" fill="#213d3b"/><rect x="335" y="155" width="111" height="60" fill="#93bbba"/><path d="M390 220v14" stroke="#374641" stroke-width="14"/><rect x="361" y="242" width="111" height="68" rx="22" fill="#406659"/><path d="M417 302v47m-42 0h84" stroke="#2e423b" stroke-width="10"/><path d="M508 197v37m14-37v37m14-37v37" stroke="#c06538" stroke-width="11"/></g>
+<g transform="translate(132 301)"><path d="M0 0Q0-87-35-133M0 0Q3-92 33-115M0 0V-138" stroke="#335640" stroke-width="4" fill="none"/><path d="M0-90Q-66-82-70-121Q-19-129 0-90M0-110Q-26-167 2-175Q27-144 0-110M5-78Q61-86 60-131Q16-119 5-78M-1-52Q-61-50-65-93Q-18-94-1-52M0-32Q56-36 70-89Q5-81 0-32" fill="#396449"/><path d="M-34-31h68L22 38h-44" fill="#bc633b"/><rect x="-37" y="-35" width="74" height="10" rx="4" fill="#e49868"/></g>
+<path d="M640 270h108v61H640" fill="#7f4b2e"/><rect x="635" y="260" width="118" height="11" fill="#b77846"/><path d="M695 278v44" stroke="#4e3827" stroke-width="3"/><path d="M691 258q-16-12-8-36h22q8 24-8 36" fill="#eee2c3"/>
+<rect id="shade" width="800" height="400" fill="#091932" opacity="0"/><ellipse id="lightPool" cx="635" cy="176" rx="242" ry="226" fill="url(#light)"/><path d="M640 0v84" stroke="#382e21" stroke-width="4"/><circle id="bulb" cx="640" cy="124" r="16" fill="#fff9d6"/><path d="M581 125q3-44 59-44t59 44" fill="#245044"/><ellipse cx="640" cy="125" rx="59" ry="5" fill="#d79652"/>
+</svg><span class="pill" id="phase"></span></div>
+<div class="timeline"><div class="spread"><div class="row"><span id="clock"></span><button id="play" class="primary">▶ Play day</button></div><button id="now">Now</button></div><input id="time" type="range" min="0" max="1439" aria-label="Time of day"><div class="scale"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div></article>
+<aside><div class="spread"><h2 id="room"></h2><button class="switch" id="occupied"></button></div>
+<div class="stats"><div><small>Lamp</small><strong id="lamp"></strong></div><div><small>Curtain</small><strong id="curtain"></strong></div><div><small>Power</small><strong id="watts"></strong></div></div>
+<div class="group"><label>Daylight <select id="sky" class="compact"><option value="375">Clear sky</option><option value="100">Overcast</option><option value="custom">Custom</option></select></label>
+<label for="lux" style="margin-top:12px">Peak window light <output id="luxVal"></output></label><input type="range" min="0" max="1000" id="lux">
+<p id="reading"></p><label style="margin-top:10px">Curtains <select id="mode" class="compact"><option value="auto">Automatic</option><option value="open">Always open</option><option value="closed">Always closed</option></select></label></div>
+<div class="group"><label for="temp">Room temperature <output id="tempVal"></output></label><input type="range" id="temp" min="16" max="34" step=".1"><div class="spread"><label>Target <input type="number" style="width:70px;padding:5px" id="target" min="16" max="30" step=".5"></label><span id="hvac" class="badge"></span></div></div>
+<div class="group"><div class="spread"><span id="tone"></span><button id="nav" class="compact">Night light</button></div><p class="note" id="hint"></p></div></aside>
+</div>
+<section><div class="spread wrap"><h2>Lighting energy</h2><div class="row"><select aria-label="Energy scope" id="scope" class="compact"><option>Selected room</option><option>All rooms</option></select><button id="csv" class="compact">Export CSV ↓</button></div></div>
+<div class="energy"><div><div class="row muted"><span><i class="dot"></i>Adaptive</span><span><i class="dot dash"></i>Fixed 12 W / room</span></div><svg id="graph" viewBox="0 0 620 158" aria-label="Lamp power in watts by time of day" role="img"></svg></div>
+<div class="numbers"><div class="spread"><h3>Daily use</h3><label>₹/kWh <input type="number" min="0" max="1000" step=".01" id="rate" value="8"></label></div><div class="spread"><strong id="wh"></strong><span class="badge" id="saving"></span></div><p id="compare"></p><div class="group spread"><span>30-day cost</span><strong id="cost"></strong></div><p id="saved"></p></div></div>
+<details><summary>How the simulation works</summary><p>Each room has one 12 W lamp. The daytime target is 250 lx melanopic equivalent daylight illuminance (mEDI). Three hours before bed, the target drops to 8 lx. In automatic mode, sleep closes the curtains and switches the lamp off. The temporary night light targets 2 lx. Daylight follows a half sine between 06:00 and 18:00. Window lux × 0.8 estimates daylight mEDI, rounded to whole lux before the curtain adjustment. The model assumes 400 lx mEDI at full daytime power and 100 lx for warm light.</p><p>Always open reproduces the R2 daylight study. Automatic mode rounds curtain opening down to a whole percentage. Daily totals use 96 quarter-hour samples with current occupancy held constant. The fixed comparison runs at full power while awake and occupied. Brief night lights, climate and electronics are excluded from daily totals. Costs assume 30 identical days and your flat rate. This is a simulation, with no live devices, medical recommendations or measured energy savings.</p></details></section>
+<footer class="spread wrap">Circadian Home R3 · Jehan Varachhawala, Arya Ghosalkar &amp; Jash Savani <a href="https://github.com/jashpsavani015-droid/circadian-home-r2">Project on GitHub ↗</a></footer></main>
+<dialog id="dialog"><form id="form"><div class="spread"><h2 id="scheduleTitle"></h2><button type="button" id="close" aria-label="Close">✕</button></div><p>Each room has its own schedule. Wind-down begins three hours before bed.</p><div class="fields"><label>Wake up<input required type="time" id="wake"></label><label>Bedtime<input required type="time" id="sleep"></label></div><p id="status" role="alert"></p><div class="spread"><button type="button" id="defaults">Reset all rooms</button><button class="primary">Save schedule</button></div></form></dialog>
+<script id="model">
+function light(r,t,night=false){
+ const elapsed=(t-r.wake+1440)%1440, duration=(r.sleep-r.wake+1440)%1440;
+ const phase=elapsed>=duration?'Sleep':elapsed>=duration-180?'Evening':'Daytime';
+ const day=phase==='Daytime', asleep=phase==='Sleep';
+ const target=day?250:asleep?(night?2:0):8;
+ const lux=t>360&&t<1080?r.lux*Math.sin(Math.PI*(t-360)/720):0;
+ const available=Math.round(lux*.8);
+ const open=r.mode==='open'?100:r.mode==='closed'||asleep||!available?0:Math.min(100,Math.floor(100*target/available));
+ const daylight=available*open/100;
+ const brightness=r.occupied?+Math.min(100,Math.max(0,(target-daylight)/(day?4:1))).toFixed(3):0;
+ return {phase,lux,open,brightness,power:+(brightness*.12).toFixed(3),fixed:!asleep&&r.occupied?12:0,edi:daylight+brightness*(day?4:1)};
+}
+function climate(r){
+ if(!r.occupied)return 'Away';
+ const d=r.temp-r.target;
+ if(d<=-.5||r.hvac==='Heating'&&d<0)return 'Heating';
+ if(d>=.5||r.hvac==='Cooling'&&d>0)return 'Cooling';
+ return 'Idle';
+}
+function daily(rooms){
+ return Array.from({length:96},(_,i)=>rooms.reduce((sum,r)=>{
+  const v=light(r,i*15);
+  return [sum[0]+v.power,sum[1]+v.fixed];
+ },[0,0]));
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v,bind=(id,fn)=>$(id).onclick=fn;
+const labels=['Living room','Bedroom','Study'],key='circadian.r3.v1';
+function defaults(){return labels.map((_,i)=>({wake:[420,390,480][i],sleep:[1380,1320,1350][i],temp:[26,23,24][i],target:24,lux:[375,100,250][i],occupied:true}))}
+let rooms=defaults(),idx=0,time=960,timer=null,rate=8;
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.rooms?.length===3){rooms=saved.rooms;rate=saved.rate}}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify({rooms,rate}))}catch{}}
+const state=()=>rooms[idx], clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const attr=(id,attrs)=>Object.entries(attrs).forEach(([k,v])=>$(id).setAttribute(k,v));
+const money=v=>'₹'+v.toFixed(2);
+let rows;
+function energy(){
+ const scope=$('scope').selectedIndex?rooms:[state()];
+ rows=daily(scope);
+ const total=j=>rows.reduce((s,row)=>s+row[j]/4,0);
+ const a=total(0),b=total(1),k=rate*.03;
+ txt('wh',a.toFixed(1)+' Wh');txt('saving',b?((1-a/b)*100).toFixed(1)+'% less':'No load');
+ txt('compare','Fixed lighting · '+b.toFixed(1)+' Wh/day');txt('cost',money(a*k));txt('saved','Save '+money((b-a)*k)+' vs '+money(b*k)+' fixed');
+ const max=scope.length*12, x=i=>36+6*i,y=w=>125-104*w/max;
+ const path=j=>rows.map((row,i)=>'H'+x(i)+'V'+y(row[j])+'H'+x(i+1)).join('');
+ $('graph').innerHTML='<g font-size="12" fill="#66766e">'+[0,max/2,max].map(v=>'<text y="'+(y(v)+4)+'">'+v+' W</text><path stroke="#dee3da" d="M36 '+y(v)+'H612"/>').join('')+[0,6,12,18,24].map(h=>'<text y="149" text-anchor="middle" x="'+x(h*4)+'">'+String(h).padStart(2,'0')+'</text>').join('')+'</g><path d="M36 125'+path(0)+'V125Z" fill="#dcefe4"/><path d="M36 125'+path(1)+'" stroke="#cc8036" stroke-width="2" stroke-dasharray="5 4" fill="none"/><path d="M36 125'+path(0)+'" stroke="#22604d" stroke-width="2.5" fill="none"/><path d="M'+x(time/15)+' 12V128" stroke="#344b42" stroke-dasharray="3 3"/>';
+}
+function render(){
+ const r=state(),now=Date.now(),night=r.until>now&&r.occupied,v=light(r,time,night),sleep=v.phase==='Sleep',day=v.phase==='Daytime';
+ if(!sleep||!r.occupied)r.until=0;
+ r.hvac=climate(r);
+ $('time').value=time;txt('clock',clock(time));txt('phase',v.phase+'  ·  '+(r.occupied?'Occupied':'Away'));
+ txt('room',labels[idx]);txt('occupied',r.occupied?'Occupied':'Away');attr('occupied',{'aria-pressed':r.occupied});
+ txt('lamp',+v.brightness.toFixed(2)+'%');txt('curtain',v.open+'%');txt('watts',+v.power.toFixed(3)+' W');
+ txt('luxVal',r.lux+' lx');txt('tempVal',r.temp.toFixed(1)+' °C');txt('hvac',r.hvac);
+ txt('reading','Window '+Math.round(v.lux+1e-9)+' lx · '+(r.occupied?+v.edi.toFixed(1)+' lx mEDI estimated':'Lamp off while away'));
+ txt('tone',!v.power?'Lamp off':day?'Daylight · 5000 K':'Warm · 2200 K');
+ txt('nav',sleep&&night?'Off · '+Math.ceil((r.until-now)/1000)+'s':'Night light');
+ $('nav').disabled=!sleep||!r.occupied;
+ txt('hint',!r.occupied?'Switch to Occupied to restore automatic lighting.':sleep?'A night light runs for 30 real seconds.':'Night light available during sleep from '+clock(r.sleep)+'.');
+ const sun=Math.max(0,Math.sin((time-360)*Math.PI/720));
+ attr('skyA',{'stop-color':sun>.45?(r.lux>150?'#93cdd6':'#adbcc6'):sun>0?'#bd91a3':'#223653'});
+ attr('skyB',{'stop-color':sun>0?'#ffdaa0':'#607297'});
+ attr('sun',{cx:90+(time-360)*.34,cy:212-sun*131,opacity:sun>0?Math.min(1,r.lux/220):0});
+ const w=32+148*(1-v.open/100);
+ attr('left',{width:w});attr('right',{x:395-w,width:w});attr('ray',{opacity:v.lux*v.open/65000});
+ attr('shade',{opacity:Math.max(0,.79-.55*Math.min(1,v.lux*v.open/20000)-v.brightness*.006)});
+ attr('glowColor',{'stop-color':day?'#f7fcff':'#ffb957'});attr('lightPool',{opacity:Math.min(.94,Math.sqrt(v.brightness/100)*1.45)});
+ attr('bulb',{fill:!v.power?'#928877':day?'#fffde1':'#ffbd6d'});
+ energy();
+}
+function sync(){
+ const r=state();
+ Array.from($('tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',idx===i));
+ ['sofa','bed','desk'].forEach((id,i)=>$(id).style.display=idx===i?'':'none');
+ for(const id of ['lux','temp','target'])$(id).value=r[id];
+ $('mode').value=r.mode||'auto';$('sky').value=[100,375].includes(r.lux)?r.lux:'custom';$('rate').value=rate;render();
+}
+function stop(){clearInterval(timer);timer=null;txt('play','▶ Play day')}
+bind('play',()=>{if(timer)return stop();txt('play','Ⅱ Pause');timer=setInterval(()=>{time=(time+5)%1440;render()},140)});
+bind('now',()=>{stop();let d=new Date();time=d.getHours()*60+d.getMinutes();render()});
+$('time').oninput=e=>{stop();time=+e.target.value;render()};
+Array.from($('tabs').children).forEach((b,i)=>b.onclick=()=>{idx=i;sync()});
+bind('occupied',()=>{let r=state();r.occupied=!r.occupied;render();save()});
+bind('nav',()=>{stop();let r=state();r.until=r.until>Date.now()?0:Date.now()+30000;render()});
+setInterval(()=>{if(state().until){if(state().until<=Date.now())state().until=0;render()}},500);
+$('mode').onchange=e=>{state().mode=e.target.value;render();save()};
+$('sky').onchange=e=>{state().lux=e.target.value==='custom'?200:+e.target.value;sync();save()};
+for(const id of ['lux','temp'])$(id).oninput=e=>{state()[id]=+e.target.value;sync();save()};
+for(const id of ['target','rate'])$(id).onchange=e=>{if(e.target.value!==''&&e.target.validity.valid){if(id==='rate')rate=+e.target.value;else state()[id]=+e.target.value;save()}sync()};
+$('scope').onchange=energy;
+bind('settings',()=>{stop();txt('scheduleTitle',labels[idx]+' schedule');txt('status','');for(const n of ['wake','sleep'])$(n).value=clock(state()[n]);$('dialog').showModal()});
+bind('close',()=>$('dialog').close());
+$('form').onsubmit=e=>{e.preventDefault();const toMin=id=>$(id).valueAsNumber/60000;const wake=toMin('wake'),sleep=toMin('sleep');if((sleep-wake+1440)%1440<=180)return txt('status','Allow more than three hours between waking and bedtime.');Object.assign(state(),{wake,sleep,until:0});$('dialog').close();sync();save()};
+function reset(){if(!confirm('Reset all three rooms and the electricity rate?'))return;stop();$('dialog').close();rooms=defaults();time=960;idx=0;rate=8;$('scope').selectedIndex=0;sync();save()}
+bind('reset',reset);bind('defaults',reset);
+bind('csv',()=>{const scope=$('scope').selectedIndex?'All rooms':labels[idx];const csv=['room,time,adaptive_W,fixed_W,adaptive_Wh,adaptive_INR',...rows.map(([a,b],i)=>[scope,clock(i*15),a.toFixed(3),b,(a/4).toFixed(5),(a*rate/4000).toFixed(7)].join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='circadian-'+scope.replace(' ','-')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+sync();
+</script></html>
