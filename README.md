@@ -6,6 +6,8 @@ Explore a day in three simulated rooms. Move the clock, change the sky, adjust a
 
 For offline use, extract the ZIP and open [index.html](index.html) in your browser. No installation, ESP32 or network connection is required. Room settings and the electricity rate are stored locally when browser storage is available.
 
+[Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/jashpsavani015-droid/circadian-home/issues/new/choose) · [Releases](https://github.com/jashpsavani015-droid/circadian-home/releases)
+
 ## Try these experiments
 
 1. **Compare curtain strategies.** In the living room, choose Clear sky. At noon, automatic curtains open to 83%. The lamp supplies the small shortfall. Choose Always open to reproduce the R2 daylight study. For the default 07:00–23:00 schedule, daily lamp use changes from 37.1 Wh to 36.9 Wh.
@@ -18,12 +20,15 @@ The graph recalculates a representative day from current settings. Occupancy sta
 
 R3 is a standalone browser implementation of the R2 lighting rules. It sends no MQTT commands. The R2 Node-RED and Wokwi setup remains available below.
 
-Run both checks with a modern Node.js installation from the repository root.
+Run all three checks with Node.js 22 from the repository root.
 
 ```sh
 node test-r3.js
 node test.js
+node test-parity.js
 ```
+
+[The cross-version test](test-parity.js) compares phase, curtain position, lamp brightness and power every minute across a standard and an overnight schedule, each with occupied and vacant rooms. The 5,760 comparisons check model consistency. They do not validate sensor accuracy or physical energy savings.
 
 [The R3 checks](test-r3.js) exercise the model embedded in index.html, including midnight schedules, temperature hysteresis, vacancy, the original four study cases and combined room totals. When reporting a discrepancy, include your browser, room, time, curtain mode and steps to reproduce it. For changes to the lighting rules, add a regression case and document any difference from R2.
 
