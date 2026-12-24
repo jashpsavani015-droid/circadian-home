@@ -32,3 +32,12 @@ if (process.argv.includes('--check')) {
   writeFileSync(page, updated);
 }
 console.log('Verified offline core', version);
+
+// Ship a standalone, network-free copy of the same model for agent sessions.
+const cli = new URL('planner.cjs', import.meta.url);
+const entryCode = readFileSync(new URL('skill-entry.txt',import.meta.url),'utf8');
+const model = updated.split('<script id="model">')[1].split('</script>')[0];
+const script = '// Generated with npm run sync. Edit index.html or skill-entry.txt. MIT.\n'+model+entryCode;
+if (process.argv.includes('--check')) {
+  if (readFileSync(cli,'utf8') !== script) throw new Error('Planner differs from demo. Run npm run sync.');
+} else writeFileSync(cli,script);

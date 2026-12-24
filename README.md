@@ -1,4 +1,4 @@
-# Circadian Home R3
+# Circadian Home R4
 
 [![npm package](https://img.shields.io/npm/v/circadian-home-core)](https://www.npmjs.com/package/circadian-home-core)
 [![Monthly npm downloads](https://img.shields.io/npm/dm/circadian-home-core)](https://www.npmjs.com/package/circadian-home-core)
@@ -8,13 +8,33 @@ Explore a day in three simulated rooms. Move the clock, change the sky, adjust a
 
 **[Open the browser simulator](https://jashpsavani015-droid.github.io/circadian-home/)** · [Download the project](https://github.com/jashpsavani015-droid/circadian-home/archive/refs/heads/main.zip)
 
-For offline use, extract the ZIP and open [index.html](index.html) in your browser. No installation, ESP32 or network connection is required. Room settings and the electricity rate are stored locally when browser storage is available. R3 keeps valid settings and restores defaults for damaged fields. Wake and sleep times reset together if the schedule is invalid. Reloading clears the temporary night light and recalculates the thermostat state.
+For offline use, extract the ZIP and open [index.html](index.html) in your browser. No installation, ESP32 or network connection is required. Room settings and the electricity rate are stored locally when browser storage is available. R4 keeps valid settings and restores defaults for damaged fields. Wake and sleep times reset together if the schedule is invalid. Reloading clears the temporary night light and recalculates the thermostat state.
 
 [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/jashpsavani015-droid/circadian-home/issues/new/choose) · [Releases](https://github.com/jashpsavani015-droid/circadian-home/releases)
 
+## Plan lighting with local daylight
+
+Choose one of 12 Indian cities and a date. R4 estimates local sunrise and sunset in IST using [NOAA’s fractional-year equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) and approximate city coordinates. The clock defaults to 16:00. **Now** selects the current IST date and time. The simulated sky follows a half-sine curve between sunrise and sunset. Weather, terrain and building shadows are not measured. **R3 reference** restores the original 06:00–18:00 window.
+
+Enter your own flat energy rate in ₹/kWh. The simulator remembers separate values by city on this device. The starting ₹8 is illustrative. The projection excludes fixed charges, taxes and tiered billing. Reloading selects today's date and preserves room settings. The CSV includes the selected location, date, rate, solar times and both cost series.
+
+Choose a maximum shift of 30, 60 or 120 minutes in the room schedule panel. R4 compares both earlier and later schedules at 15-minute intervals with unchanged waking duration. Ties favour the smallest shift. **Apply** changes only the selected simulated room. **Undo** restores its previous times until a reload, reset or manual edit.
+
+**Try an overnight schedule.** Select Delhi, 21 June 2026, clear sky and automatic curtains. With the living room occupied, set 09:00–01:00 at ₹8/kWh. A one-hour search compares nine schedules. Moving to 08:00–00:00 reduces estimated daily lamp use from 37.32 to 31.73 Wh. This model compares energy only and makes no health recommendations.
+
+## Run the agent skill
+
+[Download the skill ZIP](https://github.com/jashpsavani015-droid/circadian-home/releases/download/v4.0.0/circadian-home-skill.zip) or use [SKILL.md](SKILL.md), [planner.cjs](planner.cjs) and [LICENSE](LICENSE) together. The calculator requires Node.js 18+ with no package install, API keys or network connection. Run this from the repository root in a POSIX shell.
+
+```sh
+echo '{"city":"Delhi","date":"2026-06-21","wake":"09:00","sleep":"01:00","rate":8,"flex":60}' | node planner.cjs
+```
+
+The CLI reads one JSON object on standard input. It compares one room with a fixed baseline and reports shift savings separately. The browser and CLI share the same model. Edit the model in index.html or the CLI adapter in skill-entry.txt, then run `npm run sync` and `npm test`. The published npm package retains the original reference sky. R4 supplies city-specific readings to that controller.
+
 ## Try these experiments
 
-1. **Compare curtain strategies.** In the living room, choose Clear sky. At noon, automatic curtains open to 83%. The lamp supplies the small shortfall. Choose Always open to reproduce the R2 daylight study. For the default 07:00–23:00 schedule, daily lamp use changes from 37.1 Wh to 36.9 Wh.
+1. **Compare curtain strategies.** Select R3 reference under City. In the living room, choose Clear sky. At noon, automatic curtains open to 83%. The lamp supplies the small shortfall. Choose Always open to reproduce the R2 daylight study. For the default 07:00–23:00 schedule, daily lamp use changes from 37.1 Wh to 36.9 Wh.
 2. **Explore a sleep schedule.** Select Bedroom and open Schedule. Set a bedtime, move the clock past it and activate Night light. It runs at 2% for 30 real seconds. The thermostat uses a half-degree start band and stops at the setpoint.
 3. **Estimate a bill.** Set the flat rate in ₹/kWh. Switch from Selected room to All rooms, toggle occupancy and export the 96 quarter-hour samples. At ₹8/kWh, a 12 W lamp at full output for 16 hours each day costs ₹46.08 across 30 days.
 
@@ -48,7 +68,7 @@ Use `daylightLux` for a single window reading. Use `peakLux` for the maximum of 
 
 ## Development
 
-R3 runs the npm lighting model offline. It sends no MQTT commands. The R2 Node-RED and Wokwi setup remains available below.
+R4 runs the npm lighting model offline. It sends no MQTT commands. The R2 Node-RED and Wokwi setup remains available below.
 
 Run the full suite with Node.js 22 from the repository root.
 

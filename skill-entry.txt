@@ -1,0 +1,27 @@
+// CLI input is one JSON object on standard input. No external services.
+const fs=require('node:fs');
+function estimate(input){
+ const {city,date,wake,sleep,rate,peakLux=375,flex=60,mode='auto',occupied=true}=input;
+ function parse(s){
+  if(typeof s!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))throw Error('Use HH:MM in IST');
+  return +s.slice(0,2)*60 + Number(s.slice(3));
+ }
+ if(!Number.isFinite(rate)||rate<0||rate>1000||Math.abs(rate*100-Math.round(rate*100))>1e-8)throw Error('Invalid INR/kWh rate');
+ if(![30,60,120].includes(flex)||!['open','auto','closed'].includes(mode)||typeof occupied!=='boolean')throw Error('Invalid flex, mode or occupancy');
+ if(!Number.isInteger(peakLux)||peakLux<0||peakLux>1000)throw Error('Invalid peakLux');
+ const times=solar(city,date);
+ const result=optimise({wake:parse(wake),sleep:parse(sleep),occupied,mode,lux:peakLux},times,flex);
+ const cost=wh=>+(wh*rate*.03).toFixed(2);
+ const format=x=>({wake:clockInput(x.wake),sleep:clockInput(x.sleep),shiftMinutes:x.offset,
+   dailyWh:x.wh,cost30DaysINR:cost(x.wh)});
+ return {city,date:city==='Reference'?null:date,rate,occupied,mode,peakLux,flex,
+  sunriseIST:clockInput(times[0]),sunsetIST:clockInput(times[1]),schedulesTested:result.candidates.length,
+  fixedDailyWh:result.current.fixedWh,fixedCost30DaysINR:cost(result.current.fixedWh),
+  current:format(result.current),best:format(result.best),
+  shiftSavings30DaysINR:cost(result.current.wh-result.best.wh)};
+}
+if(require.main===module){
+ try{console.log(JSON.stringify(estimate(JSON.parse(fs.readFileSync(0,'utf8'))),null,2))}
+ catch(e){console.error(e.message);process.exitCode=1}
+}
+module.exports={estimate,solar,optimise,forecast,cities,wattsAt,daily,light};

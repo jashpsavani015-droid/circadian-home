@@ -1,12 +1,29 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Circadian Home R3 · Lighting simulator</title>
+<title>Circadian Home R4 · Lighting simulator</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#203b34;font:15px/1.45 system-ui,sans-serif;--green:#22604d;--line:#dedfd6}main,header{width:min(1190px,94%);margin:auto}header,.row,nav,.spread,label{display:flex;align-items:center;gap:12px}header,.spread,label{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid var(--line)}.brand{font-size:21px;letter-spacing:-.8px;font-weight:700}.badge,small,.muted,p{color:#61716b;font-size:13px}.badge{font:600 12px monospace;letter-spacing:1px;background:#dceadd;padding:5px 8px;border-radius:7px}button,select,input{font:inherit;color:inherit;accent-color:var(--green)}button,select,input:not([type=range]){border:1px solid var(--line);background:white;border-radius:10px;padding:9px 13px}button,select,input[type=range]{cursor:pointer}button{font-weight:600;font-size:14px}button:hover{border-color:#438368}button:disabled{opacity:.5;cursor:default}button[aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}nav{gap:4px;flex-wrap:wrap}nav button{background:transparent;border-color:transparent}h1,h2,h3,p{margin:0}h1{font-size:32px;letter-spacing:-1.4px}h2{font-size:19px;letter-spacing:-.5px}h3,.cap{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#62736a;font-weight:700}.heading{margin:25px 0 18px}.layout{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(318px,1fr);gap:18px}article,aside,section,dialog{background:#fff;border:1px solid var(--line);border-radius:21px;overflow:hidden}aside,section,dialog{padding:22px}article{display:flex;flex-direction:column}.scene{position:relative;background:#dfc3a1;flex:1;min-height:330px;overflow:hidden}.scene>svg{position:absolute;width:100%;height:100%}.pill{position:absolute;top:16px;left:16px;background:#fffdf3eb;border-radius:30px;padding:7px 13px;font-size:13px;font-weight:650}#clock{font-size:28px;font-weight:650;letter-spacing:-1px;font-variant-numeric:tabular-nums}.timeline{padding:14px 22px 18px}input[type=range]{width:100%;margin:9px 0;height:16px}#time{appearance:none;height:8px;border-radius:6px;background:linear-gradient(90deg,#334555,#8c8194,#ffa75e,#ffdb85,#ffdb85,#ee9665,#515874,#273750)}.scale{display:flex;justify-content:space-between;font-size:11px;color:#687871}.switch{border-radius:30px;padding:7px 13px}.group{margin-top:17px;border-top:1px solid #e8e9e2;padding-top:16px}label{font-size:14px;font-weight:550}output{font-variant-numeric:tabular-nums;font-weight:650}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px}.stats div{background:#f4f6f0;border-radius:12px;padding:11px 8px}.stats strong{display:block;font-size:19px;letter-spacing:-.5px}.stats small{font-size:12px}.wide{width:100%}section{margin-top:18px}.energy{display:grid;grid-template-columns:1.8fr 1fr;gap:32px;margin-top:14px}.numbers{border-left:1px solid var(--line);padding-left:25px}.numbers strong{font-size:26px;letter-spacing:-1px}#graph{display:block;width:100%;overflow:visible}.fields{display:flex;gap:12px;margin:16px 0;flex-wrap:wrap}.fields label{align-items:start;flex-direction:column;gap:5px}dialog{max-width:min(470px,94%);color:inherit;max-height:90vh;overflow:auto}dialog::backdrop{background:#14241fc0}footer{padding:22px 0 36px;color:#64736d;font-size:12px}a{color:var(--green)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#28745b;margin-right:5px}.dash{background:#d08a48}.note{font-size:12px;color:#667468;margin-top:10px}#rate{width:78px;padding:6px}.compact{padding:6px 9px;font-size:13px}#status{color:#8f3924;font-size:13px}summary{cursor:pointer;font-weight:600}details{margin-top:16px}details p{margin-top:9px}input:focus-visible,button:focus-visible{outline:3px solid #e0983f;outline-offset:2px}
 @media(max-width:850px){.layout,.energy{grid-template-columns:1fr}.heading{align-items:flex-start;flex-direction:column}.scene{min-height:0;aspect-ratio:2}.numbers{border:0;padding:0}.energy{gap:18px}.brand{font-size:17px;gap:6px}header{padding:13px 0}.hide{display:none}aside,section,.timeline{padding:16px}nav button{padding:8px 11px}.row{gap:7px}.pill{top:7px;left:8px;padding:4px 10px;font-size:11px}#clock{font-size:22px}h1{font-size:27px}.wrap{flex-wrap:wrap}.heading{margin:18px 0 12px}button{padding:8px 10px}.stats strong{font-size:17px}}
+
+.region{background:#173f36;color:#fff;border:0;display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:16px 22px}
+.region label{flex-direction:column;align-items:flex-start;gap:4px;color:#d4e5dc;font-size:12px}
+.region select,.region input:not([type=range]){padding:7px 10px;background:#30564d;border-color:#57776e;color:white;color-scheme:dark;font-size:15px}
+.region #rate{width:96px}.region small{color:#d4e5dc}.solar{margin-left:auto;display:flex;gap:22px;align-items:center}.solar b{display:block;font-size:22px;color:#ffd798}
+.duo{display:grid;grid-template-columns:1fr 1.48fr;gap:18px}.plan{background:#e5efdf}.plan .group{border-color:#c1d6bb}.plan strong{font-size:19px;font-variant-numeric:tabular-nums}
+#projection{margin:12px 0;color:#234639;min-height:38px}.scroll{overflow:auto}table{font-size:13px;border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{padding:13px 7px;border-bottom:1px solid var(--line)}th:first-child{text-align:left;padding-left:0}thead th{color:#607067;font-size:12px}td:last-child{color:#176046;font-weight:650}
+@media(max-width:960px){.duo{display:block}.solar{margin:0}.region{gap:12px;padding:15px}.region label{flex:1}.region input,.region select{width:100%}.region .solar{width:100%;justify-content:space-between}.region #rate{width:100%}.plan strong{font-size:16px}}
+@media(max-width:480px){.region label:last-of-type{flex-basis:100%;flex-direction:row;align-items:center;justify-content:space-between}.region #rate{width:130px}.region input:not([type=range]),.region select{padding:6px;font-size:14px}.stats strong{font-size:15px}header .brand{font-size:15px}.stats div{padding:10px 5px}.numbers strong{font-size:22px}}
 </style>
-<header><div class="row brand"><svg width="33" height="33" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#205640"/><circle cx="20" cy="23" r="8" fill="#ffcc7d"/><path d="M6 23H34M20 8v4M9 12l3 3M31 12l-3 3" stroke="white" stroke-width="2"/><path d="M5 24h30v8H5" fill="#205640"/><path d="M11 28h18" stroke="white" stroke-width="2"/></svg>Circadian Home <span class="badge">R3</span></div><div class="row"><span class="muted hide">Interactive simulation</span><button id="settings">Schedule</button><button id="reset" class="hide">Reset</button></div></header>
+<header><div class="row brand"><svg width="33" height="33" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#205640"/><circle cx="20" cy="23" r="8" fill="#ffcc7d"/><path d="M6 23H34M20 8v4M9 12l3 3M31 12l-3 3" stroke="white" stroke-width="2"/><path d="M5 24h30v8H5" fill="#205640"/><path d="M11 28h18" stroke="white" stroke-width="2"/></svg>Circadian Home <span class="badge">R4</span></div><div class="row"><span class="muted hide">Interactive simulation</span><button id="settings">Schedule</button><button id="reset" class="hide">Reset</button></div></header>
 <main>
+<section class="region" aria-label="Daylight and local tariff">
+<label>City<select id="city"></select></label>
+<label>Simulation date<input type="date" required id="day" min="2000-01-01" max="2099-12-31"></label>
+<label>Local rate · ₹/kWh<input type="number" min="0" max="1000" step=".01" id="rate" value="8"></label>
+<div class="solar"><small id="zone"></small><div><small>Sunrise</small><b id="rise"></b></div><div><small>Sunset</small><b id="set"></b></div></div>
+</section>
+<p class="note">Use the energy rate from your bill. Each city starts at an illustrative ₹8/kWh and remembers your edits on this device.</p>
 <div class="spread heading"><h1>Room simulator</h1><nav id="tabs" aria-label="Select room"><button>Living room</button><button>Bedroom</button><button>Study</button></nav></div>
 <div class="layout">
 <article>
@@ -52,9 +69,17 @@
 </div>
 <section><div class="spread wrap"><h2>Lighting energy</h2><div class="row"><select aria-label="Energy scope" id="scope" class="compact"><option>Selected room</option><option>All rooms</option></select><button id="csv" class="compact">Export CSV ↓</button></div></div>
 <div class="energy"><div><div class="row muted"><span><i class="dot"></i>Adaptive</span><span><i class="dot dash"></i>Fixed 12 W / room</span></div><svg id="graph" viewBox="0 0 620 158" aria-label="Lamp power in watts by time of day" role="img"></svg></div>
-<div class="numbers"><div class="spread"><h3>Daily use</h3><label>₹/kWh <input type="number" min="0" max="1000" step=".01" id="rate" value="8"></label></div><div class="spread"><strong id="wh"></strong><span class="badge" id="saving"></span></div><p id="compare"></p><div class="group spread"><span>30-day cost</span><strong id="cost"></strong></div><p id="saved"></p></div></div>
-<details><summary>How the simulation works</summary><p>Each room has one 12 W lamp. The daytime target is 250 lx melanopic equivalent daylight illuminance (mEDI). Three hours before bed, the target drops to 8 lx. In automatic mode, sleep closes the curtains and switches the lamp off. The temporary night light targets 2 lx. Daylight follows a half sine between 06:00 and 18:00. Window lux × 0.8 estimates daylight mEDI, rounded to whole lux before the curtain adjustment. The model assumes 400 lx mEDI at full daytime power and 100 lx for warm light.</p><p>Always open reproduces the R2 daylight study. Automatic mode rounds curtain opening down to a whole percentage. Daily totals use 96 quarter-hour samples with current occupancy held constant. The fixed comparison runs at full power while awake and occupied. Brief night lights, climate and electronics are excluded from daily totals. Costs assume 30 identical days and your flat rate. This is a simulation, with no live devices, medical recommendations or measured energy savings.</p></details></section>
-<footer class="spread wrap">Circadian Home R3 · Jehan Varachhawala, Arya Ghosalkar &amp; Jash Savani <a href="https://github.com/jashpsavani015-droid/circadian-home">Project on GitHub ↗</a> <a href="https://www.npmjs.com/package/circadian-home-core">Lighting library on npm ↗</a></footer></main>
+<div class="numbers"><div class="spread"><h3>Daily use</h3><small>Adaptive lighting</small></div><div class="spread"><strong id="wh"></strong><span class="badge" id="saving"></span></div><p id="compare"></p><div class="group spread"><span>30-day cost</span><strong id="cost"></strong></div><p id="saved"></p></div></div>
+<details><summary>How the simulation works</summary><p>Each room has one 12 W lamp. The daytime target is 250 lx melanopic equivalent daylight illuminance (mEDI). Three hours before bed, the target drops to 8 lx. In automatic mode, sleep closes the curtains and switches the lamp off. The temporary night light targets 2 lx. Daylight follows a half sine between estimated sunrise and sunset using the NOAA fractional-year approximation at city centre. R3 reference holds daylight at 06:00–18:00. Sky brightness is simulated. Window lux × 0.8 estimates daylight mEDI, rounded to whole lux before the curtain adjustment. The model assumes 400 lx mEDI at full daytime power and 100 lx for warm light.</p><p>Always open reproduces the R2 daylight study. Automatic mode rounds curtain opening down to a whole percentage. Daily totals use 96 quarter-hour samples with current occupancy held constant. The fixed comparison runs at full power while awake and occupied. Brief night lights, climate and electronics are excluded from daily totals. Costs assume 30 identical days and your flat energy rate, excluding slabs, taxes and fixed charges. This is a simulation, with no live devices, medical recommendations or measured energy savings.</p></details></section>
+<div class="duo">
+<section class="plan"><div class="spread wrap"><h2 id="planTitle"></h2><select class="compact" id="flex" aria-label="Maximum schedule shift"><option value="30">± 30 min</option><option value="60" selected>± 1 hour</option><option value="120">± 2 hours</option></select></div>
+<div class="group spread"><div><h3>Current</h3><strong id="before"></strong></div><span>→</span><div><h3 id="planLabel">Lowest energy</h3><strong id="after"></strong></div></div>
+<p id="projection" aria-live="polite"></p><button class="primary wide" id="applyPlan">Apply this room’s schedule</button><button hidden class="wide" id="undoPlan">Undo schedule change</button>
+<p class="note">Tests 15-minute shifts with the same hours awake. Use Schedule to edit either time.</p></section>
+<section><h2>Room comparison</h2><p>Daily lamp energy and 30-day costs for all rooms</p>
+<div class="scroll" tabindex="0"><table aria-label="Room energy and costs"><thead><tr><th>Room</th><th>Adaptive Wh</th><th>Fixed Wh</th><th>Cost</th><th>Saved</th></tr></thead><tbody id="breakdown"></tbody></table></div>
+<p class="note">Each comparison uses a 12 W lamp at full power during occupied waking hours as the baseline.</p></section></div>
+<footer class="spread wrap">Circadian Home R4 · Jehan Varachhawala, Arya Ghosalkar &amp; Jash Savani <a href="https://github.com/jashpsavani015-droid/circadian-home">Project on GitHub ↗</a> <a href="https://www.npmjs.com/package/circadian-home-core">Lighting library on npm ↗</a></footer></main>
 <dialog id="dialog"><form id="form"><div class="spread"><h2 id="scheduleTitle"></h2><button type="button" id="close" aria-label="Close">✕</button></div><p>Each room has its own schedule. Wind-down begins three hours before bed.</p><div class="fields"><label>Wake up<input required type="time" id="wake"></label><label>Bedtime<input required type="time" id="sleep"></label></div><p id="status" role="alert"></p><div class="spread"><button type="button" id="defaults">Reset all rooms</button><button class="primary">Save schedule</button></div></form></dialog>
 <script id="model">
 // BEGIN embedded lighting core
@@ -182,6 +207,59 @@ function daily(rooms){
  }
  return rows;
 }
+// Regional daylight, in IST. NOAA fractional-year approximation at local noon.
+const cities={
+  Ankleshwar:[21.63,73.00],Ahmedabad:[23.02,72.57],Surat:[21.17,72.83],
+  Vadodara:[22.31,73.18],Mumbai:[19.08,72.88],Delhi:[28.61,77.21],
+  Bengaluru:[12.97,77.59],Chennai:[13.08,80.27],Hyderabad:[17.39,78.49],
+  Kolkata:[22.57,88.36],Pune:[18.52,73.86],Guwahati:[26.14,91.74]
+};
+function solar(city,date){
+  if(city==='Reference')return [360,1080];
+  if(!Object.hasOwn(cities,city))throw Error('Choose a listed city');
+  const d=new Date(date+'T00:00:00Z');
+  if(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==date)
+    throw Error('Use a valid date in 2000–2099');
+  const year=d.getUTCFullYear(), start=Date.UTC(year,0,1);
+  const g=2*Math.PI*(d-start)/(Date.UTC(year+1,0,1)-start);
+  const {sin,cos,tan,acos}=Math, rad=Math.PI/180;
+  const eq=229.18*(.000075+.001868*cos(g)-.032077*sin(g)-.014615*cos(2*g)-.040849*sin(2*g));
+  const dec=.006918-.399912*cos(g)+.070257*sin(g)-.006758*cos(2*g)+.000907*sin(2*g)-.002697*cos(3*g)+.00148*sin(3*g);
+  const [latitude,longitude]=cities[city], lat=latitude*rad;
+  const half=4*acos(cos(90.833*rad)/(cos(lat)*cos(dec))-tan(lat)*tan(dec))/rad;
+  const noon=720+330-4*longitude-eq;
+  return [Math.round(noon-half),Math.round(noon+half)];
+}
+function daylight(t,[rise,set]){
+  return t<=rise||t>=set?0:Math.sin(Math.PI*(t-rise)/(set-rise));
+}
+function wattsAt(r,t,windowTimes,night=false){
+  const lux=daylight(t,windowTimes)*r.lux;
+  const options=roomInput(r);
+  delete options.peakLux;
+  const v=lightingCore.calculateLighting({...options,time:clockInput(t),nightLight:night,
+    daylightLux:Math.round(lux*.8)/.8});
+  return {phase:v.phase,lux,open:v.curtainOpening,brightness:v.brightness,
+    power:v.powerWatts,edi:v.estimatedMediLux,fixed:r.occupied&&v.phase!=='Sleep'?12:0};
+}
+function forecast(scope,times){
+  return Array.from({length:96},(_,i)=>scope.reduce(([a,b],r)=>{
+    const v=wattsAt(r,i*15,times);
+    return [a+v.power,b+v.fixed];
+  },[0,0]));
+}
+function optimise(r,times,limit=60){
+  const candidates=[];
+  for(let offset=-limit;offset<=limit;offset+=15){
+    const wake=(1440+r.wake+offset)%1440, sleep=(1440+r.sleep+offset)%1440;
+    const rows=forecast([{...r,wake,sleep}],times);
+    const total=k=>+rows.reduce((s,x)=>s+x[k]/4,0).toFixed(6);
+    candidates.push({offset,wake,sleep,wh:total(0),fixedWh:total(1)});
+  }
+  const current=candidates.find(c=>!c.offset);
+  candidates.sort((a,b)=>a.wh-b.wh||Math.abs(a.offset)-Math.abs(b.offset)||a.offset-b.offset);
+  return {current,best:candidates[0],candidates};
+}
 </script>
 <script>
 const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v,bind=(id,fn)=>$(id).onclick=fn;
@@ -216,10 +294,86 @@ function save(){
 const state=()=>rooms[idx], clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const attr=(id,attrs)=>Object.entries(attrs).forEach(([k,v])=>$(id).setAttribute(k,v));
 const money=v=>'₹'+v.toFixed(2);
+const todayIST=()=>new Date(Date.now()+330*60000).toISOString().slice(0,10);
+const prefsKey='circadian.r4.regions';
+let city='Ankleshwar',date=todayIST(),rates={},times,plan;
+try{
+ const data=JSON.parse(localStorage.getItem(prefsKey));
+ if(data){
+  for(const c of [...Object.keys(cities),'Reference'])
+   if(inRange(data.rates?.[c],0,1000,100))rates[c]=data.rates[c];
+  if(data.city==='Reference'||Object.hasOwn(cities,data.city))city=data.city;
+ }
+}catch{}
+if(!Object.keys(rates).length)rates[city]=rate;
+function saveCity(){
+ rates[city]=rate;
+ try{localStorage.setItem(prefsKey,JSON.stringify({city,rates}))}catch{}
+}
+function setRegion(){
+ times=solar(city,date);
+ $('city').value=city;$('day').value=date;$('day').disabled=city==='Reference';
+ rate=rates[city]??8;$('rate').value=rate;
+ txt('rise',clock(times[0]));txt('set',clock(times[1]));
+ txt('zone',city==='Reference'?'Fixed daylight':'Estimated · IST');
+}
+for(const c of [...Object.keys(cities),'Reference'])$('city').add(new Option(c==='Reference'?'R3 reference':c,c));
+setRegion();
+$('city').onchange=e=>{city=e.target.value;setRegion();saveCity();sync()};
+$('day').onchange=e=>{
+ if(!e.target.value||!e.target.validity.valid){e.target.value=date;return}
+ date=e.target.value;setRegion();sync();
+};
+$('flex').onchange=()=>{stop();render()};
+const priorSchedules=new WeakMap();
+bind('undoPlan',()=>{
+ const r=state(),prev=priorSchedules.get(r);
+ if(!prev)return;
+ stop();Object.assign(r,prev,{until:0});priorSchedules.delete(r);save();sync();
+});
+bind('applyPlan',()=>{
+ if(!plan||!plan.best.offset)return;
+ stop();
+ const {wake,sleep}=plan.best;
+ priorSchedules.set(state(),{wake:state().wake,sleep:state().sleep});
+ Object.assign(state(),{wake,sleep,until:0});save();sync();
+});
+let lastInputs='',results;
+function updatePlan(scope){
+ const key=JSON.stringify([rooms.map(r=>[r.occupied,r.wake,r.sleep,r.lux,r.mode]),idx,scope.length,times,$('flex').value]);
+ if(key===lastInputs)return;
+ lastInputs=key;
+ results=rooms.map(r=>forecast([r],times));
+ const prior=priorSchedules.get(state());
+ plan=optimise(prior?{...state(),...prior}:state(),times,+$('flex').value);
+ if(prior)plan.current={wake:state().wake,sleep:state().sleep,wh:results[idx].reduce((sum,v)=>sum+v[0]/4,0)};
+ rows=scope.length===1?results[idx]:results[0].map((_,i)=>[0,1].map(j=>results.reduce((n,a)=>n+a[i][j],0)));
+}
+function showPlan(){
+ const {current,best}=plan;
+ const span=c=>clock(c.wake)+' – '+clock(c.sleep);
+ txt('planTitle',labels[idx]+' schedule');
+ txt('before',span(current));txt('after',span(best));
+ const prior=priorSchedules.get(state());
+ $('undoPlan').hidden=!prior;
+ $('applyPlan').hidden=!!prior;
+ $('flex').disabled=!!prior;
+ if(prior)txt('projection','Applied for this room. Undo to compare new options, or edit the times in Schedule.');
+ else txt('projection',!state().occupied?'Room is away. Switch to Occupied to compare.':
+   best.offset?'Shift '+Math.abs(best.offset)+' min '+(best.offset<0?'earlier':'later')+' to save '+(current.wh-best.wh).toFixed(2)+' Wh/day · '+money((current.wh-best.wh)*rate*.03)+' over 30 days.':'Your schedule already uses the least energy among the options tested.');
+ $('applyPlan').disabled=!!prior||!best.offset;
+ if(prior){txt('after',span(prior));}
+ txt('planLabel',prior?'Previous':'Lowest energy');
+ $('breakdown').innerHTML=results.map((data,i)=>{
+   const wh=k=>data.reduce((v,row)=>v+row[k]/4,0);
+   const a=wh(0),b=wh(1);
+   return '<tr><th scope="row">'+labels[i]+'</th><td>'+a.toFixed(1)+'</td><td>'+b.toFixed(1)+'</td><td>'+money(.03*a*rate)+'</td><td>'+money(.03*(b-a)*rate)+'</td></tr>';
+ }).join('');
+}
 let rows;
 function energy(){
  const scope=$('scope').selectedIndex?rooms:[state()];
- rows=daily(scope);
+ updatePlan(scope);showPlan();
  const total=j=>rows.reduce((s,row)=>s+row[j]/4,0);
  const a=total(0),b=total(1),k=rate*.03;
  txt('wh',a.toFixed(1)+' Wh');txt('saving',b?((1-a/b)*100).toFixed(1)+'% less':'No load');
@@ -229,7 +383,7 @@ function energy(){
  $('graph').innerHTML='<g font-size="12" fill="#66766e">'+[0,max/2,max].map(v=>'<text y="'+(y(v)+4)+'">'+v+' W</text><path stroke="#dee3da" d="M36 '+y(v)+'H612"/>').join('')+[0,6,12,18,24].map(h=>'<text y="149" text-anchor="middle" x="'+x(h*4)+'">'+String(h).padStart(2,'0')+'</text>').join('')+'</g><path d="M36 125'+path(0)+'V125Z" fill="#dcefe4"/><path d="M36 125'+path(1)+'" stroke="#cc8036" stroke-width="2" stroke-dasharray="5 4" fill="none"/><path d="M36 125'+path(0)+'" stroke="#22604d" stroke-width="2.5" fill="none"/><path d="M'+x(time/15)+' 12V128" stroke="#344b42" stroke-dasharray="3 3"/>';
 }
 function render(){
- const r=state(),now=Date.now(),night=r.until>now&&r.occupied,v=light(r,time,night),sleep=v.phase==='Sleep',day=v.phase==='Daytime';
+ const r=state(),now=Date.now(),night=r.until>now&&r.occupied,v=wattsAt(r,time,times,night),sleep=v.phase==='Sleep',day=v.phase==='Daytime';
  if(!sleep||!r.occupied)r.until=0;
  r.hvac=climate(r);
  $('time').value=time;txt('clock',clock(time));txt('phase',v.phase+'  ·  '+(r.occupied?'Occupied':'Away'));
@@ -241,10 +395,10 @@ function render(){
  txt('nav',sleep&&night?'Off · '+Math.ceil((r.until-now)/1000)+'s':'Night light');
  $('nav').disabled=!sleep||!r.occupied;
  txt('hint',!r.occupied?'Switch to Occupied to restore automatic lighting.':sleep?'A night light runs for 30 real seconds.':'Night light available during sleep from '+clock(r.sleep)+'.');
- const sun=Math.max(0,Math.sin((time-360)*Math.PI/720));
+ const sun=daylight(time,times);
  attr('skyA',{'stop-color':sun>.45?(r.lux>150?'#93cdd6':'#adbcc6'):sun>0?'#bd91a3':'#223653'});
  attr('skyB',{'stop-color':sun>0?'#ffdaa0':'#607297'});
- attr('sun',{cx:90+(time-360)*.34,cy:212-sun*131,opacity:sun>0?Math.min(1,r.lux/220):0});
+ attr('sun',{cx:90+(time-times[0])*245/(times[1]-times[0]),cy:212-sun*131,opacity:sun>0?Math.min(1,r.lux/220):0});
  const w=32+148*(1-v.open/100);
  attr('left',{width:w});attr('right',{x:395-w,width:w});attr('ray',{opacity:v.lux*v.open/65000});
  attr('shade',{opacity:Math.max(0,.79-.55*Math.min(1,v.lux*v.open/20000)-v.brightness*.006)});
@@ -261,7 +415,7 @@ function sync(){
 }
 function stop(){clearInterval(timer);timer=null;txt('play','▶ Play day')}
 bind('play',()=>{if(timer)return stop();txt('play','Ⅱ Pause');timer=setInterval(()=>{time=(time+5)%1440;render()},140)});
-bind('now',()=>{stop();let d=new Date();time=d.getHours()*60+d.getMinutes();render()});
+bind('now',()=>{stop();let d=new Date(Date.now()+330*60000);time=d.getUTCHours()*60+d.getUTCMinutes();date=todayIST();setRegion();render()});
 $('time').oninput=e=>{stop();time=+e.target.value;render()};
 Array.from($('tabs').children).forEach((b,i)=>b.onclick=()=>{idx=i;sync()});
 bind('occupied',()=>{let r=state();r.occupied=!r.occupied;render();save()});
@@ -270,13 +424,13 @@ setInterval(()=>{if(state().until){if(state().until<=Date.now())state().until=0;
 $('mode').onchange=e=>{state().mode=e.target.value;render();save()};
 $('sky').onchange=e=>{state().lux=e.target.value==='custom'?200:+e.target.value;sync();save()};
 for(const id of ['lux','temp'])$(id).oninput=e=>{state()[id]=+e.target.value;sync();save()};
-for(const id of ['target','rate'])$(id).onchange=e=>{if(e.target.value!==''&&e.target.validity.valid){if(id==='rate')rate=+e.target.value;else state()[id]=+e.target.value;save()}sync()};
+for(const id of ['target','rate'])$(id).onchange=e=>{if(e.target.value!==''&&e.target.validity.valid){if(id==='rate'){rate=+e.target.value;saveCity()}else state()[id]=+e.target.value;save()}sync()};
 $('scope').onchange=energy;
 bind('settings',()=>{stop();txt('scheduleTitle',labels[idx]+' schedule');txt('status','');for(const n of ['wake','sleep'])$(n).value=clock(state()[n]);$('dialog').showModal()});
 bind('close',()=>$('dialog').close());
-$('form').onsubmit=e=>{e.preventDefault();const toMin=id=>$(id).valueAsNumber/60000;const wake=toMin('wake'),sleep=toMin('sleep');if((sleep-wake+1440)%1440<=180)return txt('status','Allow more than three hours between waking and bedtime.');Object.assign(state(),{wake,sleep,until:0});$('dialog').close();sync();save()};
-function reset(){if(!confirm('Reset all three rooms and the electricity rate?'))return;stop();$('dialog').close();rooms=defaults();time=960;idx=0;rate=8;$('scope').selectedIndex=0;sync();save()}
+$('form').onsubmit=e=>{e.preventDefault();const toMin=id=>$(id).valueAsNumber/60000;const wake=toMin('wake'),sleep=toMin('sleep');if((sleep-wake+1440)%1440<=180)return txt('status','Allow more than three hours between waking and bedtime.');priorSchedules.delete(state());Object.assign(state(),{wake,sleep,until:0});$('dialog').close();sync();save()};
+function reset(){if(!confirm('Reset all three rooms and all saved city rates?'))return;stop();$('dialog').close();rooms=defaults();time=960;idx=0;rate=8;city='Ankleshwar';date=todayIST();rates={};saveCity();setRegion();$('flex').value='60';$('scope').selectedIndex=0;sync();save()}
 bind('reset',reset);bind('defaults',reset);
-bind('csv',()=>{const scope=$('scope').selectedIndex?'All rooms':labels[idx];const csv=['room,time,adaptive_W,fixed_W,adaptive_Wh,adaptive_INR',...rows.map(([a,b],i)=>[scope,clock(i*15),a.toFixed(3),b,(a/4).toFixed(5),(a*rate/4000).toFixed(7)].join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='circadian-'+scope.replace(' ','-')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+bind('csv',()=>{const scope=$('scope').selectedIndex?'All rooms':labels[idx];const csv=['room,time,adaptive_W,fixed_W,adaptive_Wh,adaptive_INR,fixed_INR,city,date,rate_INR_kWh,sunrise,sunset',...rows.map(([a,b],i)=>[scope,clock(i*15),a.toFixed(3),b,(a/4).toFixed(5),(a*rate/4000).toFixed(7),(b*rate/4000).toFixed(7),city,date,rate,clock(times[0]),clock(times[1])].join(','))].join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='circadian-'+scope.replace(' ','-')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
 sync();
 </script></html>
