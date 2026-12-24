@@ -12,6 +12,24 @@ For offline use, extract the ZIP and open [index.html](index.html) in your brows
 
 [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/jashpsavani015-droid/circadian-home/issues/new/choose) · [Releases](https://github.com/jashpsavani015-droid/circadian-home/releases)
 
+## Node-RED lighting planner
+
+Try the R4 model in a flow without an ESP32, cloud account or API key. Requires Node-RED 4+ and Node.js 18+ with a compatible Node-RED runtime. The node simulates a single 12 W lamp and never commands a device.
+
+1. Download the [Node-RED package](https://github.com/jashpsavani015-droid/circadian-home/releases/download/node-red-v0.1.0/jashpsavani015-droid-node-red-circadian-home-0.1.0.tgz). To build from the repository, run `npm ci` then `npm run pack:node-red`.
+2. From your Node-RED user directory (usually `~/.node-red`), run `npm install /path/to/jashpsavani015-droid-node-red-circadian-home-0.1.0.tgz` using the downloaded file’s absolute path. Restart Node-RED.
+3. Choose **Import → Examples → @jashpsavani015-droid/node-red-circadian-home → lighting-example** or import [the example JSON](https://github.com/jashpsavani015-droid/circadian-home/blob/main/lighting-example.json). Deploy, click the Inject button and open Debug.
+
+The Delhi example compares nine schedules and moves 09:00–01:00 to 08:00–00:00. At ₹8/kWh it estimates ₹1.34 less over 30 days. Change the tariff, city and maximum shift in the editor or override them in the message. Send a JSON object in `msg.payload` like this one.
+
+```json
+{"city":"Delhi","date":"2026-06-21","wake":"09:00","sleep":"01:00","rate":8,"flex":60}
+```
+
+Times use IST. Set flex to 30, 60 or 120 minutes. Optional fields include peakLux (0–1000), occupied (boolean) and mode (auto, open or closed). The result replaces msg.payload and preserves the topic. Compare current.dailyWh, best.dailyWh, fixedDailyWh and shiftSavings30DaysINR. Invalid inputs go to a Catch node. All cost estimates exclude taxes, fixed charges and other appliances.
+
+[Report a reproducible issue](https://github.com/jashpsavani015-droid/circadian-home/issues/new/choose) with Node-RED and Node.js versions, a sample message and expected output. Remove credentials and personal information first.
+
 ## Plan lighting with local daylight
 
 Choose one of 12 Indian cities and a date. R4 estimates local sunrise and sunset in IST using [NOAA’s fractional-year equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) and approximate city coordinates. The clock defaults to 16:00. **Now** selects the current IST date and time. The simulated sky follows a half-sine curve between sunrise and sunset. Weather, terrain and building shadows are not measured. **R3 reference** restores the original 06:00–18:00 window.

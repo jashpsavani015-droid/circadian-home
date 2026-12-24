@@ -4,8 +4,9 @@
   "description": "Offline simulator and controller checks for Circadian Home",
   "scripts": {
     "sync": "node sync-core.mjs",
-    "test": "node sync-core.mjs --check && node test.js && node test-r3.js && node test-parity.js && node test-storage.js && node test-core.mjs && node test-r4.js",
-    "example": "node example.mjs"
+    "test": "node sync-core.mjs --check && node test.js && node test-r3.js && node test-parity.js && node test-storage.js && node test-core.mjs && node test-r4.js && node test-node-red.js",
+    "example": "node example.mjs",
+    "pack:node-red": "npm test && node pack-node-red.mjs"
   },
   "dependencies": {
     "circadian-home-core": "0.1.0"

@@ -1,0 +1,6 @@
+[
+ {"id":"e1543fa12c4f6870","type":"tab","label":"Circadian Home • Delhi","disabled":false,"info":"Press the Inject button and inspect the Debug sidebar. No device connection required."},
+ {"id":"73be01e5aabc1011","type":"inject","z":"e1543fa12c4f6870","name":"Delhi overnight","props":[{"p":"payload"}],"repeat":"","crontab":"","once":false,"onceDelay":0.1,"topic":"","payload":"{\"date\":\"2026-06-21\",\"wake\":\"09:00\",\"sleep\":\"01:00\"}","payloadType":"json","x":130,"y":100,"wires":[["73be01e5aabc1012"]]},
+ {"id":"73be01e5aabc1012","type":"circadian-home","z":"e1543fa12c4f6870","name":"","city":"Delhi","rate":8,"flex":"60","x":350,"y":100,"wires":[["73be01e5aabc1013"]]},
+ {"id":"73be01e5aabc1013","type":"debug","z":"e1543fa12c4f6870","name":"Lighting comparison","active":true,"tosidebar":true,"console":false,"tostatus":false,"complete":"payload","targetType":"msg","x":590,"y":100,"wires":[]}
+]

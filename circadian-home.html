@@ -1,0 +1,33 @@
+<script type="text/javascript">
+RED.nodes.registerType('circadian-home', {
+  category:'function', color:'#b4dac7', inputs:1, outputs:1, icon:'font-awesome/fa-lightbulb-o',
+  defaults:{
+    name:{value:''}, city:{value:'Ankleshwar',required:true},
+    rate:{value:8,required:true,validate:function(v){return /^\d+(\.\d{1,2})?$/.test(v)&&Number(v)<=1000;}},
+    flex:{value:'60',required:true}
+  },
+  label:function(){return this.name || 'circadian home';},
+  paletteLabel:'circadian home'
+});
+</script>
+<script type="text/html" data-template-name="circadian-home">
+<div class="form-row"><label for="node-input-name">Name</label><input id="node-input-name" type="text" placeholder="Circadian Home"></div>
+<div class="form-row"><label for="node-input-city">City</label><select id="node-input-city">
+<option>Ankleshwar</option><option>Ahmedabad</option><option>Surat</option><option>Vadodara</option>
+<option>Mumbai</option><option>Delhi</option><option>Bengaluru</option><option>Chennai</option>
+<option>Hyderabad</option><option>Kolkata</option><option>Pune</option><option>Guwahati</option>
+<option value="Reference">Reference (06:00–18:00)</option></select></div>
+<div class="form-row"><label for="node-input-rate">₹/kWh</label><input type="number" id="node-input-rate" min="0" max="1000" step="0.01"></div>
+<div class="form-row"><label for="node-input-flex">Max shift</label><select id="node-input-flex"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></div>
+</script>
+<script type="text/html" data-help-name="circadian-home">
+<p>Compare one simulated 12 W lamp with daylight-responsive lighting and a shifted schedule.</p>
+<h3>Inputs</h3>
+<dl class="message-properties"><dt>payload <span class="property-type">object</span></dt>
+<dd>Use an Inject node with JSON, for example</dd></dl>
+<pre>{"date":"2026-06-21","city":"Delhi","wake":"09:00","sleep":"01:00","rate":8}</pre>
+<p>Use IST, HH:MM and a waking period longer than three hours. The date is required except in Reference mode. Optional city, rate and flex (30, 60 or 120 minutes) override the editor. Optional peakLux is 0–1000 (default 375), occupied is boolean (default true) and mode is auto, open or closed.</p>
+<h3>Outputs</h3>
+<p>msg.payload contains sunriseIST, sunsetIST, fixedDailyWh, fixedCost30DaysINR, current, best and shiftSavings30DaysINR. Costs assume 30 identical days and a flat tariff. Other message fields survive. Use a Catch node for invalid inputs.</p>
+<p>Calculates locally. No device commands or automatic changes to sleep schedules.</p>
+</script>
